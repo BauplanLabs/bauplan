@@ -33,6 +33,7 @@ pub async fn fetch_query_results(
     limit: Option<u32>,
 ) -> Result<web_sys::ReadableStream, JsError> {
     let endpoint_id = EndpointId::from_z32(endpoint_id).map_err(|_| Error::InvalidKey)?;
+    let artifact_id = uuid::Uuid::try_parse(artifact_id).map_err(|_| Error::InvalidArtifactId)?;
 
     let preset = BauplanPreset::default();
     let addr = preset.add_relay_urls(EndpointAddr::new(endpoint_id));
