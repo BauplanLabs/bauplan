@@ -10,7 +10,8 @@ license.workspace = true
 
 [features]
 arrow = ["dep:arrow-schema"]
-client = ["gropius/client-reqwest"]
+client-reqwest = ["gropius/client-reqwest"]
+client-ureq = ["gropius/client-ureq"]
 
 [dependencies]
 arrow-schema = { version = "60", optional = true }

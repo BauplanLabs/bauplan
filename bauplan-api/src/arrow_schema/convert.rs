@@ -201,6 +201,9 @@ impl TryFrom<ArrowType> for DataType {
             ArrowType::RunEndEncoded { run_ends, values } => {
                 Self::RunEndEncoded(to_field_ref(*run_ends)?, to_field_ref(*values)?)
             }
+            ArrowType::Unknown(value) => {
+                return Err(ArrowError::SchemaError(format!("unknown type {value}")));
+            }
         })
     }
 }
@@ -498,6 +501,21 @@ mod test {
 
         let schema: ArrowSchema = serde_json::from_value(json!({"fields": []})).unwrap();
         assert_eq!(Schema::try_from(schema).unwrap(), Schema::empty());
+    }
+
+    #[test]
+    fn unknown_types() -> anyhow::Result<()> {
+        for unknown in [
+            json!("int128"),
+            json!({"timestamp": "us"}),
+            json!({"list": "int32"}),
+        ] {
+            let parsed: ArrowType = serde_json::from_value(unknown.clone())?;
+            assert_eq!(parsed, ArrowType::Unknown(unknown.clone()));
+            assert!(DataType::try_from(parsed).is_err(), "{unknown}");
+        }
+
+        Ok(())
     }
 
     /// The json is well formed, but arrow refuses two members with the same
