@@ -21,7 +21,7 @@ function CopyAnchorLink({ id }) {
     <a
       href={`#${id}`}
       onClick={handleCopy}
-      className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-gray-400 hover:text-gray-600 no-underline"
+      className="py-anchor-link ml-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 no-underline"
       aria-label="Copy link to section"
       title={copied ? "Copied!" : "Copy link"}
     >
@@ -48,9 +48,7 @@ export function PyClass(props) {
           <code className="mb-0">class</code>
           <span className="mb-0">{props.name}</span>
           {props.sealed && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
-              Non-instantiable
-            </span>
+            <span className="badge">Non-instantiable</span>
           )}
           <CopyAnchorLink id={props.id} />
         </div>
@@ -111,18 +109,25 @@ export function PyTypeAlias(props) {
   );
 }
 
+// A titled, collapsible table of parameters or attributes.
 function CollapsibleSection({ title, defaultOpen = true, children }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
-    <div className="bg-[var(--ifm-card-background-color)] border border-gray-300 rounded-lg overflow-hidden mb-6">
-      <div className="bg-[var(--ifm-card-background-color)] px-6 py-3 border-b border-gray-300 flex flex-row items-center justify-between cursor-pointer hover:bg-[var(--ifm-menu-color-background-hover)] transition-colors duration-150"
-        onClick={() => setIsOpen(!isOpen)}>
-        <h3 className="text-lg font-semibold text-[var(--docsearch-text-color)] mb-0">{title}</h3>
+    <div className="py-section">
+      <div className="py-section__bar" onClick={() => setIsOpen(!isOpen)}>
+        <h3 className="py-section__title">{title}</h3>
         <ChevronDown className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </div>
-      <div className={`divide-y divide-gray-100 ${isOpen ? '' : 'hidden'}`}>
-        {children}
-      </div>
+      <table className="py-table" hidden={!isOpen}>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
     </div>
   );
 }
@@ -135,45 +140,31 @@ export function PyParameters({ children, title = "Parameters", defaultOpen = fal
   );
 }
 
-export function PyParameter({ name, annotation, default: defaultValue, description, isOdd = false, showBadge = true }) {
+export function PyParameter({ name, annotation, default: defaultValue, description, showBadge = true }) {
   const isRequired = !defaultValue || defaultValue === '';
 
   return (
-    <div className={`flex flex-col gap-4 px-6 py-4 ${isOdd ? 'bg-[var(--ifm-background-color)]' : 'bg-[var(--ifm-card-background-color)]'} hover:bg-[var(--ifm-menu-color-background-hover)] transition-colors duration-150`}>
-      <div className="font-mono text-sm flex flex-row items-center gap-2">
-        <span className="text-[var(--docsearch-text-color)] font-semibold m-0 [&_p]:m-0 [&_p]:inline"><Markdown inline>{name}</Markdown></span>
-
-        {showBadge && (isRequired ? (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700 border border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800">
-            REQUIRED
-          </span>
-        ) : (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
-            Optional
-          </span>
-        ))}
-
-        {annotation && (
-          <span className="text-[var(--docsearch-hit-color)] m-0 [&_p]:m-0 [&_p]:inline">
-            (<Markdown inline>{annotation}</Markdown>)
+    <tr>
+      <td>
+        <span className="py-table__name"><Markdown inline>{name}</Markdown></span>
+        {showBadge && (
+          <span className={`badge ${isRequired ? 'badge--required' : ''}`}>
+            {isRequired ? 'Required' : 'Optional'}
           </span>
         )}
-      </div>
-
-      <div className="text-sm text-[var(--docsearch-hit-color)] leading-relaxed">
-        {description && (
-          <div className="mb-2 [&_p]:m-0 [&_p]:inline">
-            <Markdown inline>{description}</Markdown>
-          </div>
-        )}
-
+      </td>
+      <td className="py-table__type">
+        {annotation && <Markdown inline>{annotation}</Markdown>}
+      </td>
+      <td>
+        {description && <Markdown inline>{description}</Markdown>}
         {!isRequired && defaultValue && defaultValue !== 'None' && (
-          <div className="text-xs text-gray-500">
-            Default: <code className="bg-gray-100 px-1.5 py-0.5 rounded">{defaultValue}</code>
+          <div className="py-table__default">
+            Default: <code>{defaultValue}</code>
           </div>
         )}
-      </div>
-    </div>
+      </td>
+    </tr>
   );
 }
 
@@ -208,25 +199,13 @@ export function PyAttributesList({ children, title = "Attributes" }) {
   );
 }
 
-export function PyAttribute({ name, type, description, isOdd = false }) {
+export function PyAttribute({ name, type, description }) {
   return (
-    <div className={`flex flex-col lg:grid lg:grid-cols-2 gap-4 px-6 py-4 ${isOdd ? 'bg-[var(--ifm-background-color)]' : 'bg-[var(--ifm-card-background-color)]'} hover:bg-[var(--ifm-menu-color-background-hover)] transition-colors duration-150`}>
-      <div className="font-mono text-sm flex flex-row items-baseline gap-1">
-        <span className="text-[var(--docsearch-text-color)] font-semibold">{name}:</span>
-        {type && (
-          <>
-            <span className="text-[var(--docsearch-hit-color)] m-0 [&_p]:m-0 [&_p]:inline">
-              <Markdown inline>{type}</Markdown>
-            </span>
-          </>
-        )}
-      </div>
-      {description && (
-        <div className="text-sm text-[var(--docsearch-hit-color)] leading-relaxed [&_p]:m-0 [&_p]:inline">
-          <Markdown inline>{description}</Markdown>
-        </div>
-      )}
-    </div>
+    <tr>
+      <td><span className="py-table__name">{name}</span></td>
+      <td className="py-table__type">{type && <Markdown inline>{type}</Markdown>}</td>
+      <td>{description && <Markdown inline>{description}</Markdown>}</td>
+    </tr>
   );
 }
 

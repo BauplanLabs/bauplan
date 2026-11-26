@@ -38,7 +38,7 @@ export const lightTheme = makeTheme({
   plain: "#1B1616", // Ink
   background: "#FFFFFF", // Paper White
   keyword: "#6F690F", // Canary 700
-  func: "#BC260A", // Coral 600
+  func: "#8A1C07", // Coral 700
   string: "#3A6B72", // Seaglass 700
   literal: "#6F690F", // Canary 700
   decorator: "#635959", // Neutral 600
@@ -47,7 +47,7 @@ export const lightTheme = makeTheme({
 
 export const darkTheme = makeTheme({
   plain: "#FFFFFF", // Paper White
-  background: "#001F23", // Seaglass 900
+  background: "#322C2C", // Neutral 800
   keyword: "#E9DE4D", // Canary 400
   func: "#F66C54", // Coral 400
   string: "#7DC3CC", // Seaglass 500

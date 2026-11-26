@@ -1,14 +1,28 @@
-/* Terminal window around shell code blocks: window bar, code body, prompt */
+/* Terminal window around shell code blocks: window bar, code body, prompt.
+   Card ground in both modes; light code colours in light mode, dark code
+   colours in dark mode */
 .terminal-window {
-  --terminal-bar: #eef0f3;
-  --terminal-text: #1f2328;
-  --terminal-muted: #57606a;
-  --terminal-prompt: #a0a4ab;
+  --code-background: var(--docs-card);
+  --code-border: var(--bp-line-rule);
+  --terminal-bar: var(--docs-well);
+  --terminal-text: var(--bp-text-primary);
+  --terminal-title: var(--bp-text-secondary);
+  --terminal-muted: var(--bp-color-neutral-600);
+  --terminal-prompt: var(--bp-color-neutral-600);
+  --focus-ring-color: var(--bp-text-primary);
   margin-bottom: var(--ifm-leading);
-  border: 1px solid var(--code-border);
+  border: 1px solid var(--bp-line-rule);
   border-radius: var(--ifm-code-border-radius);
   overflow: hidden;
   background: var(--code-background);
+}
+
+[data-theme='dark'] .terminal-window {
+  --terminal-text: var(--bp-color-neutral-0);
+  --terminal-title: var(--bp-color-neutral-300);
+  --terminal-muted: var(--bp-color-neutral-400);
+  --terminal-prompt: var(--bp-color-neutral-400);
+  --focus-ring-color: var(--bp-color-neutral-0);
 }
 
 .terminal-window__bar {
@@ -39,7 +53,7 @@ button.terminal-window__dot {
 .terminal-window__dot svg {
   width: 100%;
   height: 100%;
-  stroke: rgba(0, 0, 0, 0.6);
+  stroke: color-mix(in srgb, var(--bp-brand-ink) 60%, transparent);
   stroke-width: 1.5;
   stroke-linecap: round;
   opacity: 0;
@@ -79,31 +93,32 @@ button.terminal-window__dot {
 }
 
 .terminal-window__dot .terminal-window__glyph-fill {
-  fill: rgba(0, 0, 0, 0.6);
+  fill: color-mix(in srgb, var(--bp-brand-ink) 60%, transparent);
   stroke: none;
 }
 
 .terminal-window__dot--red {
-  background: #FF4C61;
+  background: var(--bp-color-coral-400);
 }
 
 .terminal-window__dot--blue {
-  background: var(--bp-brand-seaglass);
+  background: var(--bp-color-seaglass-500);
 }
 
 .terminal-window__dot--yellow {
-  background: #FFD600;
+  background: var(--bp-color-canary-400);
 }
 
 .terminal-window__title {
   margin-left: 0.5rem;
-  color: var(--terminal-muted);
+  color: var(--terminal-title);
   font-family: var(--ifm-font-family-monospace);
   font-size: 0.8rem;
 }
 
 /* The inner code block loses its own frame: the window is the frame */
 .terminal-window div[class*='codeBlockContainer'] {
+  --prism-color: var(--terminal-text) !important;
   margin-bottom: 0;
   border: none;
   border-radius: 0;
@@ -112,6 +127,12 @@ button.terminal-window__dot {
 
 .terminal-window pre[class*='language-'] {
   border-radius: 0;
+  background-color: var(--code-background) !important;
+  color: var(--terminal-text) !important;
+}
+
+[data-theme='dark'] .terminal-window .token {
+  color: var(--terminal-text) !important;
 }
 
 /* A prompt marks each command. It is drawn by CSS, so copying leaves it out */
@@ -121,20 +142,29 @@ button.terminal-window__dot {
   user-select: none;
 }
 
-/* Light mode: commands and keywords in darkened brand blue */
-[data-theme='light'] .terminal-window .token:is(.function, .keyword) {
-  color: #006a9a !important;
+/* Dark mode token colours from the dark code palette. Light mode uses the
+   light Prism theme */
+[data-theme='dark'] .terminal-window .token:is(.keyword, .builtin, .number, .boolean, .constant, .symbol) {
+  color: var(--bp-color-canary-400) !important;
+}
+
+[data-theme='dark'] .terminal-window .token:is(.function, .class-name) {
+  color: var(--bp-color-coral-400) !important;
+}
+
+[data-theme='dark'] .terminal-window .token:is(.string, .char, .attr-value, .regex, .url) {
+  color: var(--bp-color-seaglass-500) !important;
 }
 
 /* Operators and punctuation (<, >, |, ;): plain text colour */
 .terminal-window .token:is(.operator, .punctuation) {
-  color: inherit !important;
+  color: var(--terminal-text) !important;
 }
 
-/* Comments: muted, italic */
+/* Comments: muted */
 .terminal-window .token.comment {
   color: var(--terminal-muted) !important;
-  font-style: italic;
+  font-style: normal !important;
 }
 
 /* Copy button: always visible */
@@ -158,18 +188,18 @@ button.terminal-window__dot {
   gap: 0.5rem 1rem;
   margin-bottom: var(--ifm-leading);
   padding: 0.65rem 1rem;
-  border: 1px dashed var(--ifm-color-emphasis-400);
+  border: 1px dashed var(--bp-line-branch);
   border-radius: var(--ifm-code-border-radius);
-  color: var(--ifm-color-emphasis-700);
+  color: var(--bp-text-secondary);
   font-family: var(--ifm-font-family-monospace);
   font-size: 0.85rem;
 }
 
 .terminal-window-closed__restore {
   padding: 0.25rem 0.75rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
+  border: 1px solid var(--bp-line-rule);
   border-radius: 999px;
-  background: var(--ifm-background-surface-color);
+  background: var(--docs-card);
   color: var(--ifm-font-color-base);
   font: inherit;
   cursor: pointer;
@@ -202,7 +232,7 @@ button.terminal-window__dot {
 }
 
 .terminal-window-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--bp-brand-ink) 55%, transparent);
   cursor: zoom-out;
   animation: terminal-window-fade 180ms ease-out;
 }
@@ -218,7 +248,7 @@ button.terminal-window__dot {
   flex-direction: column;
   height: 100%;
   margin: 0;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--bp-brand-ink) 50%, transparent);
 }
 
 .terminal-window[data-maximized] .terminal-window__body {
@@ -297,12 +327,4 @@ button.terminal-window__dot {
   .terminal-window-dialog::backdrop {
     animation: none;
   }
-}
-
-/* Dark theme */
-[data-theme='dark'] .terminal-window {
-  --terminal-bar: #3f3f46;
-  --terminal-text: #e4e4e7;
-  --terminal-muted: #a1a1aa;
-  --terminal-prompt: #71717a;
 }
