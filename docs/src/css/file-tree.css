@@ -1,19 +1,20 @@
-/* File trees (```tree fences) sit on the same background as code blocks.
-   Folders stay neutral so they do not clash with the SQL file color */
+/* File trees (```tree fences): card ground in both modes; light code colours
+   in light mode, dark code colours in dark mode. Folders stay neutral so they
+   do not clash with the SQL file color */
 .file-tree {
-  --file-tree-background: var(--code-background);
-  --file-tree-border: var(--code-border);
-  --file-tree-text: #1f2328;
-  --file-tree-muted: #6a737d;
-  --file-tree-guide: #e5e7eb;
-  --file-tree-hover: rgba(0, 0, 0, 0.04);
-  --file-tree-folder: #5c5c5c;
-  /* Bauplan yellow, blue and red, darkened just enough to read on white */
-  --file-tree-python: #735f00;
-  --file-tree-sql: #006a9a;
-  --file-tree-yaml: #c8001a;
-  --file-tree-docs: #5c5c5c;
-  --file-tree-config: #6a737d;
+  --file-tree-background: var(--docs-card);
+  --file-tree-border: var(--bp-line-rule);
+  --file-tree-text: var(--bp-text-primary);
+  --file-tree-muted: var(--bp-color-neutral-600);
+  --file-tree-guide: var(--bp-line-rule);
+  --file-tree-hover: var(--docs-well);
+  --file-tree-folder: var(--bp-color-neutral-600);
+  --file-tree-python: var(--bp-color-canary-700);
+  --file-tree-sql: var(--bp-color-seaglass-700);
+  --file-tree-yaml: var(--bp-color-coral-700);
+  --file-tree-docs: var(--bp-color-neutral-600);
+  --file-tree-config: var(--bp-color-neutral-600);
+  --focus-ring-color: var(--bp-text-primary);
   /* Indent per nesting level: the margin, padding and guide line below */
   --file-tree-level: calc(1.6rem + 1px);
   margin-bottom: var(--ifm-leading);
@@ -23,6 +24,19 @@
   overflow-x: auto;
   color: var(--file-tree-text);
   background: var(--file-tree-background);
+}
+
+[data-theme='dark'] .file-tree {
+  --file-tree-text: var(--bp-color-neutral-0);
+  --file-tree-muted: var(--bp-color-neutral-400);
+  --file-tree-hover: var(--bp-color-neutral-700);
+  --file-tree-folder: var(--bp-color-neutral-300);
+  --file-tree-python: var(--bp-color-canary-400);
+  --file-tree-sql: var(--bp-color-seaglass-500);
+  --file-tree-yaml: var(--bp-color-coral-400);
+  --file-tree-docs: var(--bp-color-neutral-300);
+  --file-tree-config: var(--bp-color-neutral-400);
+  --focus-ring-color: var(--bp-color-neutral-0);
 }
 
 .file-tree__list {
@@ -103,16 +117,3 @@
   content: "# ";
 }
 
-/* Dark theme */
-[data-theme='dark'] .file-tree {
-  --file-tree-text: #e4e4e7;
-  --file-tree-muted: #8d949e;
-  --file-tree-guide: #333333;
-  --file-tree-hover: rgba(255, 255, 255, 0.06);
-  --file-tree-folder: #bec3c9;
-  --file-tree-python: #ffd600;
-  --file-tree-sql: var(--bp-brand-seaglass);
-  --file-tree-yaml: #ff5468;
-  --file-tree-docs: #bec3c9;
-  --file-tree-config: #8d949e;
-}

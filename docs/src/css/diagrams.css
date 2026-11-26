@@ -5,63 +5,74 @@
  * the page, group and node backgrounds.
  */
 
-/* Light theme colours. */
+/* Light theme colours. Role colours follow the brand: arrows are pipes
+   (Seaglass), what Bauplan runs is Coral, tables and storage are Canary. Where
+   a brand shade misses 3:1, the next shade down is used. */
 :root {
-  --diagram-text: #1c1c1c;
-  --diagram-text-muted: #59606e;
-  --diagram-node-bg: #ffffff;
-  --diagram-node-border: #82878f;
-  --diagram-group-bg: #efefef;
-  --diagram-group-border: #82878f;
-  --diagram-line: #6b7280;
-  --diagram-label-bg: #f7f7f7;
-  --diagram-edge-label-bg: var(--ifm-color-emphasis-300);
-  --diagram-edge-label-text: var(--diagram-text-muted);
-  --diagram-accent: #0081ba;
-  --diagram-accent-bg: #e6f7ff;
-  --diagram-accent-text: #00577e;
-  --diagram-code-text: #1c1c1c;
+  --diagram-text: var(--bp-text-primary);
+  --diagram-text-muted: var(--bp-text-secondary);
+  --diagram-node-bg: var(--docs-card);
+  --diagram-node-border: var(--bp-color-neutral-500);
+  --diagram-group-bg: var(--docs-well);
+  --diagram-group-border: var(--bp-color-neutral-500);
+  --diagram-line: var(--bp-color-seaglass-700);
+  --diagram-label-bg: var(--docs-card);
+  --diagram-edge-label-bg: var(--bp-color-neutral-200);
+  --diagram-edge-label-text: var(--bp-text-primary);
+  --diagram-accent: var(--bp-color-coral-700);
+  --diagram-accent-bg: var(--bp-color-coral-50);
+  --diagram-accent-text: var(--bp-text-primary);
+  --diagram-data: var(--bp-color-canary-700);
+  --diagram-data-bg: var(--bp-color-canary-50);
+  --diagram-code-text: var(--bp-text-primary);
   --diagram-snippet-text: var(--diagram-text);
-  --diagram-danger: #ff4c61;
-  --diagram-danger-bg: #ffe3e7;
-  --diagram-danger-text: #7a1020;
+  --diagram-danger: var(--bp-color-coral-700);
+  --diagram-danger-bg: var(--bp-color-coral-100);
+  --diagram-danger-text: var(--bp-text-primary);
 
-  /* Git branch colours: darkened brand blue, brand yellow with a dark-gold
-     edge on its dots and lines, brand red */
-  --diagram-git0: #0095d9;
-  --diagram-git1: #ffd600;
-  --diagram-git2: #ff3950;
-  --diagram-git1-edge: #8f6a00;
-  --diagram-git-label: #151616;
+  /* Git branches, as in the homepage diagram: main is a thin Seaglass line,
+     every other branch a double-line Seaglass pipe (core and edge), and every
+     commit a Canary dot */
+  --diagram-git0: var(--bp-color-seaglass-700);
+  --diagram-git1: var(--bp-color-seaglass-200);
+  --diagram-git2: var(--bp-color-seaglass-200);
+  --diagram-git0-edge: transparent;
+  --diagram-git1-edge: var(--bp-color-seaglass-600);
+  --diagram-git2-edge: var(--bp-color-seaglass-600);
+  --diagram-git0-label: var(--bp-color-neutral-0);
+  --diagram-git1-label: var(--bp-brand-ink);
+  --diagram-git2-label: var(--bp-brand-ink);
+  --diagram-commit: var(--bp-color-canary-400);
+  --diagram-commit-edge: var(--bp-color-canary-700);
+  --diagram-reverse-cross: var(--bp-brand-ink);
 }
 
-/* Dark theme colours. */
+/* Dark theme colours: fills are the border colour at 12% over Ink. */
 [data-theme='dark'] {
-  --diagram-text: #ececec;
-  --diagram-text-muted: #b0b0b8;
-  --diagram-node-bg: #262626;
-  --diagram-node-border: #77777f;
-  --diagram-group-bg: #1e1f1f;
-  --diagram-group-border: #6b6b73;
-  --diagram-line: #8f8f96;
-  --diagram-label-bg: #151616;
-  --diagram-edge-label-bg: var(--ifm-color-emphasis-200);
-  --diagram-edge-label-text: var(--diagram-text);
-  --diagram-accent: #ffd600;
-  --diagram-accent-bg: rgba(255, 214, 0, 0.12);
-  --diagram-accent-text: #ffe666;
-  --diagram-code-text: #ffe666;
+  --diagram-node-bg: color-mix(in srgb, var(--bp-color-neutral-400) 12%, var(--bp-brand-ink));
+  --diagram-node-border: var(--bp-color-neutral-400);
+  --diagram-group-bg: var(--bp-color-neutral-800);
+  --diagram-group-border: var(--bp-color-neutral-400);
+  --diagram-line: var(--bp-color-seaglass-500);
+  --diagram-edge-label-bg: var(--bp-color-neutral-700);
+  --diagram-accent: var(--bp-color-coral-400);
+  --diagram-accent-bg: color-mix(in srgb, var(--bp-color-coral-400) 12%, var(--bp-brand-ink));
+  --diagram-data: var(--bp-color-canary-400);
+  --diagram-data-bg: color-mix(in srgb, var(--bp-color-canary-400) 12%, var(--bp-brand-ink));
   /* Code box text: muted, under a full-strength title */
   --diagram-snippet-text: var(--diagram-text-muted);
-  --diagram-danger: #ff4c61;
-  --diagram-danger-bg: #3a1419;
-  --diagram-danger-text: #ffb3bd;
+  --diagram-danger: var(--bp-color-coral-500);
+  --diagram-danger-bg: color-mix(in srgb, var(--bp-color-coral-500) 12%, var(--bp-brand-ink));
 
-  --diagram-git0: var(--bp-brand-seaglass);
-  --diagram-git1: #ffd600;
-  --diagram-git2: #ff3950;
-  --diagram-git1-edge: transparent;
-  --diagram-git-label: #151616;
+  --diagram-git0: var(--bp-color-seaglass-500);
+  --diagram-git1: var(--bp-color-seaglass-800);
+  --diagram-git2: var(--bp-color-seaglass-800);
+  --diagram-git1-edge: var(--bp-color-seaglass-400);
+  --diagram-git2-edge: var(--bp-color-seaglass-400);
+  --diagram-git0-label: var(--bp-brand-ink);
+  --diagram-git1-label: var(--bp-color-neutral-0);
+  --diagram-git2-label: var(--bp-color-neutral-0);
+  --diagram-commit-edge: var(--bp-color-canary-400);
 }
 
 /* Centres each diagram on the page. */
@@ -89,7 +100,7 @@
   gap: 6px;
   padding: 2px 6px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--bp-radius-control);
   background: none;
   color: inherit;
   font: inherit;
@@ -111,7 +122,7 @@
 .diagram-legend__swatch {
   width: 16px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: 2px;
   border: 1px solid var(--diagram-node-border);
   background: var(--diagram-node-bg);
 }

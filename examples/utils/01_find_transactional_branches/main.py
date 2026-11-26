@@ -34,7 +34,7 @@ def find_transactional_branches(
 
     # Transactional branches have a distinct pattern following <user>.<branch_name>-bpln-tx-<command>-<timestamp>-<job_id>
     pattern_for_transactional = re.compile(
-        r"^(?P<user>[^.]+)\.(?P<branch>[^-]+)-bpln-tx-(?P<command>.+)-(?P<timestamp>\d{14})-(?P<job_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+        r"^(?P<user>[^.]+)\.(?P<branch>.+?)-bpln-tx-(?P<command>.+)-(?P<timestamp>\d{14})-(?P<job_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
     )
 
     # Pre-filter by branches whose name contain 'bpln-tx' which indicates transactional branches

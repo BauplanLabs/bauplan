@@ -18,16 +18,16 @@ const themeCSS = `
     fill: var(--diagram-node-bg);
     stroke: var(--diagram-node-border);
     stroke-width: 1px;
-    rx: 6px;
-    ry: 6px;
+    rx: 4px;
+    ry: 4px;
   }
 
   g.cluster rect {
     fill: var(--diagram-group-bg);
     stroke: var(--diagram-group-border);
     stroke-width: 1px;
-    rx: 10px;
-    ry: 10px;
+    rx: 4px;
+    ry: 4px;
   }
   g.cluster.iceberg rect {
     fill: transparent;
@@ -41,7 +41,7 @@ const themeCSS = `
 
   path.flowchart-link {
     stroke: var(--diagram-line);
-    stroke-width: 1.25px;
+    stroke-width: 1.5px;
   }
   marker path, .marker {
     fill: var(--diagram-line);
@@ -96,6 +96,12 @@ const themeCSS = `
     color: var(--diagram-accent-text);
   }
 
+  /* Tables and storage */
+  g.node.data rect, g.node.data polygon, g.node.data path {
+    fill: var(--diagram-data-bg);
+    stroke: var(--diagram-data);
+  }
+
   g.node.external rect, g.node.external polygon {
     fill: transparent;
     stroke-dasharray: 4 3;
@@ -113,6 +119,7 @@ const themeCSS = `
   g.node.danger rect, g.node.danger polygon {
     fill: var(--diagram-danger-bg);
     stroke: var(--diagram-danger);
+    stroke-width: 2px;
   }
   g.node.danger .nodeLabel {
     color: var(--diagram-danger-text);
@@ -147,12 +154,7 @@ const themeCSS = `
     opacity: 1;
   }
   g.branchLabel .label, g.branchLabel .label text {
-    fill: var(--diagram-git-label);
-    color: var(--diagram-git-label);
     font-weight: 600;
-  }
-  circle.commit-merge {
-    fill: var(--diagram-label-bg);
   }
   line.branch {
     stroke: var(--diagram-line);
@@ -160,22 +162,28 @@ const themeCSS = `
 ${[0, 1, 2]
   .map(
     (i) => `
-  path.arrow${i} { stroke: var(--diagram-git${i}); }
-  circle.commit${i}:not(.commit-merge) { fill: var(--diagram-git${i}); stroke: var(--diagram-git${i}); }
-  circle.commit-merge.commit${i} { stroke: var(--diagram-git${i}); }
-  rect.label${i} { fill: var(--diagram-git${i}); }`,
+  path.arrow${i} { stroke: var(--diagram-git${i}); stroke-width: ${i === 0 ? "1.5px" : "3px"}; }
+  path.arrow-edge${i} { stroke: var(--diagram-git${i}-edge); }
+  rect.label${i} { fill: var(--diagram-git${i}); }
+  g.branch-label${i} text, g.branch-label${i} tspan { fill: var(--diagram-git${i}-label); }`,
   )
   .join('')}
 
-  /* The yellow edge. Lines get it from a wider copy drawn underneath them
-     (see gitGraphLayout.js) */
-  circle.commit1:not(.commit-merge) {
-    stroke: var(--diagram-git1-edge);
-    stroke-width: 1.5px;
+  /* Every commit is a Canary dot. Mermaid draws a merge as a second, inner
+     circle on top of the commit; hiding it makes a merge a plain dot too */
+  circle.commit:not(.commit-merge) {
+    r: 7px;
+    fill: var(--diagram-commit);
+    stroke: var(--diagram-commit-edge);
+    stroke-width: 1px;
   }
+  circle.commit-merge {
+    display: none;
+  }
+  /* Branch pipes get their outer line from a wider copy drawn underneath
+     them (see gitGraphLayout.js) */
   path.arrow-edge {
-    stroke: var(--diagram-git1-edge);
-    stroke-width: 10;
+    stroke-width: 5px;
     stroke-linecap: round;
     fill: none;
   }
@@ -189,7 +197,7 @@ ${[0, 1, 2]
   /* A failed commit: a white cross on its branch's dot */
   path.commit-reverse {
     fill: none;
-    stroke: #ffffff;
+    stroke: var(--diagram-reverse-cross);
     stroke-width: 2.5px;
     stroke-linecap: round;
     stroke-dasharray: none;
@@ -247,7 +255,7 @@ ${[0, 1, 2]
   }
   line.messageLine0, line.messageLine1 {
     stroke: var(--diagram-line);
-    stroke-width: 1.25px;
+    stroke-width: 1.5px;
   }
   text.messageText {
     fill: var(--diagram-text-muted);

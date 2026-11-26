@@ -42,7 +42,7 @@
   border-left: 2px solid var(--bp-text-primary) !important;
   color: var(--nav-active-text) !important;
   padding-left: 18px !important;
-  background-color: var(--bp-surface-sunken) !important;
+  background-color: var(--docs-well) !important;
 }
 
 .menu__link--active[aria-current="page"] {
@@ -53,7 +53,7 @@
    clears it with `.menu__list-item-collapsible:not(#\#):not(#\#) .menu__link--active`,
    so this matches that specificity */
 .menu__list-item-collapsible:not(#\#):not(#\#) .menu__link--active[aria-current="page"] {
-  background-color: var(--bp-surface-sunken) !important;
+  background-color: var(--docs-well) !important;
 }
 
 /* Level-1 headers keep their weight and colour when they are the current page */

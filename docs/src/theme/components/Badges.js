@@ -2,17 +2,13 @@ import React from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
 
 export function AdvancedBadge() {
-  const style = {
-    backgroundColor: 'transparent',
-    borderColor: 'var(--bp-line-branch)',
-    color: 'var(--bp-text-primary)',
-  };
-  return <span className="badge" style={style}>Advanced</span>;
+  return <span className="badge">Advanced</span>;
 }
 
 export function CodeString({ children }) {
   const { colorMode } = useColorMode();
-  const color = colorMode === 'dark' ? '#ce9178' : '#a31515';
+  // The string colour from the Prism themes
+  const color = colorMode === 'dark' ? 'var(--bp-color-seaglass-500)' : 'var(--bp-color-seaglass-700)';
   return (
     <code style={{ color, background: 'none', border: 'none', padding: 0 }}>
       {children}

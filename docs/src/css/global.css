@@ -131,7 +131,7 @@ html {
 
   /* DocSearch styles */
   --docsearch-primary-color: var(--bp-text-primary);
-  --docsearch-soft-primary-color: var(--bp-surface-sunken);
+  --docsearch-soft-primary-color: var(--docs-well);
   --docsearch-highlight-color: var(--bp-text-primary);
   --docsearch-focus-color: var(--focus-ring-color);
   --docsearch-logo-color: var(--bp-text-primary);
@@ -143,23 +143,23 @@ html {
   --docsearch-icon-color: var(--bp-text-secondary);
   --docsearch-icon-stroke-width: 1.4;
   --docsearch-key-color: var(--bp-text-primary);
-  --docsearch-key-background: var(--bp-surface-sunken);
+  --docsearch-key-background: var(--docs-well);
   --docsearch-key-shadow: none;
   --docsearch-key-pressed-shadow: none;
   --docsearch-error-color: var(--bp-role-alert);
   --docsearch-success-color: var(--bp-color-seaglass-100);
-  --docsearch-background-color: var(--bp-surface-raised);
+  --docsearch-background-color: var(--docs-page);
   --docsearch-container-background: color-mix(in srgb, var(--bp-brand-ink) 50%, transparent);
-  --docsearch-modal-background: var(--bp-surface-raised);
+  --docsearch-modal-background: var(--docs-page);
   --docsearch-modal-shadow: 0 0 0 1px var(--bp-line-rule);
-  --docsearch-searchbox-background: var(--bp-surface-base);
-  --docsearch-searchbox-focus-background: var(--bp-surface-base);
-  --docsearch-search-button-background: var(--bp-surface-base);
+  --docsearch-searchbox-background: var(--docs-card);
+  --docsearch-searchbox-focus-background: var(--docs-card);
+  --docsearch-search-button-background: var(--docs-card);
   --docsearch-search-button-text-color: var(--bp-text-secondary);
   --docsearch-hit-color: var(--bp-text-primary);
-  --docsearch-hit-highlight-color: var(--bp-surface-sunken);
-  --docsearch-hit-background: var(--bp-surface-base);
-  --docsearch-footer-background: var(--bp-surface-base);
+  --docsearch-hit-highlight-color: var(--docs-well);
+  --docsearch-hit-background: var(--docs-card);
+  --docsearch-footer-background: var(--docs-card);
   --docsearch-footer-shadow: 0 -1px 0 0 var(--bp-line-rule);
 
   scroll-padding-top: 65px; /* Match navbar's height */
@@ -172,6 +172,11 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
 }
 
 :root {
+  /* Page, card and well grounds */
+  --docs-page: var(--bp-color-neutral-50);
+  --docs-card: var(--bp-color-neutral-0);
+  --docs-well: var(--bp-color-neutral-100);
+
   /* No colour accent for interface: Ink does the work */
   --ifm-color-primary: var(--bp-color-neutral-900);
   --ifm-color-primary-dark: var(--bp-color-neutral-900);
@@ -199,20 +204,20 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
   --ifm-color-warning-contrast-background: transparent;
   --ifm-color-danger-contrast-background: transparent;
 
-  --ifm-code-background: var(--bp-color-seaglass-100);
-  --ifm-background-color: var(--bp-surface-raised);
-  --ifm-background-surface-color: var(--bp-surface-raised);
-  --ifm-footer-background-color: var(--bp-surface-raised);
-  --ifm-navbar-background-color: var(--bp-surface-base);
-  --ifm-card-background-color: var(--bp-surface-base);
+  --ifm-code-background: var(--docs-well);
+  --ifm-background-color: var(--docs-page);
+  --ifm-background-surface-color: var(--docs-card);
+  --ifm-footer-background-color: var(--docs-page);
+  --ifm-navbar-background-color: var(--docs-card);
+  --ifm-card-background-color: var(--docs-card);
   --ifm-toc-border-color: var(--bp-line-rule);
 
   --focus-ring-color: var(--bp-text-primary);
   --breadcrumb-link-color: var(--bp-text-secondary);
 
   /* Code blocks, terminals and file trees */
-  --code-background: var(--bp-surface-base);
-  --code-title-background: var(--bp-surface-sunken);
+  --code-background: var(--docs-card);
+  --code-title-background: var(--docs-well);
   --code-border: var(--bp-line-rule);
 }
 
@@ -319,7 +324,7 @@ a > code {
 }
 
 a:has(> code):hover code {
-  background: var(--bp-color-seaglass-200);
+  background: var(--bp-color-neutral-200);
 }
 
 /* Links in text: surrounding text colour, 1px Neutral 400 underline; on hover
@@ -352,20 +357,51 @@ a:has(> code):hover code {
   color: inherit;
 }
 
-/* Admonitions accent in brand colors*/
-.alert--warning {
-  --ifm-alert-border-color: #FFD600;
-  --ifm-alert-foreground-color: #554700;
+/* Callouts: Ink text, a 1px rule on every side, a 3px bar on the left in
+   the type's colour, and the 50 shade of that colour as the ground */
+.theme-admonition.alert {
+  --ifm-alert-border-width: 1px;
+  --ifm-alert-border-left-width: 3px;
+  --ifm-alert-border-radius: var(--bp-radius-control);
+  --ifm-alert-shadow: none;
+  --ifm-alert-border-color: var(--bp-line-rule);
+  --ifm-alert-foreground-color: var(--bp-text-primary);
+  --ifm-alert-background-color: color-mix(in srgb, var(--callout-bar) 12%, var(--bp-brand-ink));
+  --ifm-code-background: var(--docs-card);
+  --callout-bar: var(--bp-color-neutral-400);
+  border-left-color: var(--callout-bar);
 }
 
-.alert--success {
-  --ifm-alert-border-color: var(--ifm-color-primary);
-  --ifm-alert-foreground-color: var(--ifm-font-color-base);
-  --ifm-code-background: inherit;
+.theme-admonition.alert--secondary,
+.theme-admonition.alert--info {
+  --callout-bar: var(--bp-color-neutral-400);
+  --callout-ground: var(--bp-color-neutral-50);
 }
 
-.alert--danger {
-  --ifm-alert-border-color: #FF3950;
+.theme-admonition.alert--success {
+  --callout-bar: var(--bp-color-seaglass-600);
+  --callout-ground: var(--bp-color-seaglass-50);
+}
+
+.theme-admonition.alert--warning {
+  --callout-bar: var(--bp-color-canary-600);
+  --callout-ground: var(--bp-color-canary-50);
+}
+
+.theme-admonition.alert--danger {
+  --callout-bar: var(--bp-brand-signal-red);
+  --callout-ground: var(--bp-color-coral-50);
+}
+
+[data-theme='light'] .theme-admonition.alert {
+  --ifm-alert-background-color: var(--callout-ground);
+}
+
+/* Callout title: Semibold caps 12px, +10% tracking, next to its icon */
+.theme-admonition [class*='admonitionHeading'] {
+  font-size: 12px;
+  font-weight: var(--bp-font-weight-semibold);
+  letter-spacing: 0.1em;
 }
 
 .theme-admonition :not(pre) > code {
@@ -421,34 +457,14 @@ footer {
   --ifm-color-primary-light: var(--bp-color-neutral-0);
   --ifm-color-primary-lighter: var(--bp-color-neutral-0);
   --ifm-color-primary-lightest: var(--bp-color-neutral-0);
-  --ifm-code-background: var(--bp-color-neutral-800);
-  --ifm-background-color: var(--bp-surface-base);
-  --ifm-background-surface-color: var(--bp-surface-base);
-  --ifm-footer-background-color: var(--bp-surface-base);
-  --ifm-card-background-color: var(--bp-surface-raised);
 
-  /* Code blocks, terminals and file trees */
-  --code-background: var(--bp-color-seaglass-900);
+  --docs-page: var(--bp-color-neutral-900);
+  --docs-card: var(--bp-color-neutral-800);
+  --docs-well: var(--bp-color-neutral-800);
 }
 
 [data-theme='dark'] a:has(> code):hover code {
   background: var(--bp-color-neutral-700);
-}
-
-/* Admonitions */
-[data-theme='dark'] .alert--success {
-  --ifm-alert-border-color: var(--ifm-color-primary);
-  --ifm-alert-foreground-color: #E6F7FF;
-}
-
-[data-theme='dark'] .alert--warning {
-  --ifm-alert-border-color: #FFD600;
-  --ifm-alert-foreground-color: #FFFDE6;
-}
-
-[data-theme='dark'] .alert--danger {
-  --ifm-alert-border-color: #FF3950;
-  --ifm-alert-foreground-color: #FFE6E9;
 }
 
 /* navbar */
@@ -462,6 +478,9 @@ footer {
 
 /* file explorer card for ```tree fences */
 @import './file-tree.css';
+
+/* Python and CLI reference */
+@import './reference.css';
 
 /* Tabs - faint bottom line on hover */
 .tabs__item {
@@ -479,6 +498,53 @@ footer {
 .tabs__item--active:hover {
   border-bottom: 2px solid var(--ifm-color-primary);
 }
+
+/* Tables: rows divided by 1px rules, no zebra striping, no side borders.
+   The header row is Semibold caps 12px on the sunken ground */
+.markdown table {
+  --ifm-table-border-color: var(--bp-line-rule);
+  --ifm-table-background: transparent;
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-head-background: var(--docs-well);
+  --ifm-table-head-color: var(--bp-text-secondary);
+}
+
+.markdown table :is(th, td) {
+  border-left: none;
+  border-right: none;
+}
+
+.markdown table thead th {
+  font-size: 12px;
+  font-weight: var(--bp-font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+/* Badges: Space Mono 12px caps, 1px Neutral 400 border, Ink text */
+.badge {
+  --ifm-badge-background-color: transparent;
+  --ifm-badge-border-color: var(--bp-line-branch);
+  --ifm-badge-border-radius: 2px;
+  --ifm-badge-border-width: 1px;
+  --ifm-badge-color: var(--bp-text-primary);
+  --ifm-badge-padding-horizontal: 6px;
+  --ifm-badge-padding-vertical: 1px;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+  font-weight: var(--bp-font-weight-regular);
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* Status badges: the role colour on the border only */
+.badge--running { --ifm-badge-border-color: var(--bp-role-change); }
+.badge--branch { --ifm-badge-border-color: var(--bp-role-branch); }
+.badge--merged { --ifm-badge-border-color: var(--bp-role-data); }
+.badge--failed { --ifm-badge-border-color: var(--bp-role-alert); }
 
 /* CLI reference tables - wider Flag column */
 table th:first-child,

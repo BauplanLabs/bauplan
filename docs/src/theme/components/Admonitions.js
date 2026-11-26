@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import Admonition from "@theme-original/Admonition";
+import { ChevronDown } from "lucide-react";
 
 export function Tip(props) {
   return <Admonition type="tip" {...props} />;
@@ -11,7 +12,7 @@ export function CollapsibleTip({ summary, children }) {
     <Admonition type="tip" title="Tip">
       <p style={{ cursor: "pointer", fontWeight: "bold", margin: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }} onClick={() => setOpen(!open)}>
         {summary}
-        <span style={{ transition: "transform 0.2s", transform: open ? "rotate(180deg)" : "rotate(0deg)", fontSize: "1em", marginLeft: "0.5em" }}>▾</span>
+        <ChevronDown aria-hidden="true" size={16} style={{ flexShrink: 0, color: "var(--bp-text-secondary)", transition: "transform 0.2s", transform: open ? "rotate(180deg)" : "rotate(0deg)", marginLeft: "0.5em" }} />
       </p>
       {open && children}
     </Admonition>
@@ -24,7 +25,7 @@ export function CollapsibleNote({ summary, children }) {
     <Admonition type="note" title="Note">
       <p style={{ cursor: "pointer", fontWeight: "normal", margin: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }} onClick={() => setOpen(!open)}>
         {summary}
-        <span style={{ transition: "transform 0.2s", transform: open ? "rotate(180deg)" : "rotate(0deg)", fontSize: "1em", marginLeft: "0.5em" }}>▾</span>
+        <ChevronDown aria-hidden="true" size={16} style={{ flexShrink: 0, color: "var(--bp-text-secondary)", transition: "transform 0.2s", transform: open ? "rotate(180deg)" : "rotate(0deg)", marginLeft: "0.5em" }} />
       </p>
       {open && children}
     </Admonition>

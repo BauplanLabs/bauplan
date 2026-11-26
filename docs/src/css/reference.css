@@ -1,0 +1,95 @@
+/* Parameter and attribute tables: a title bar that collapses the table,
+   then the table itself */
+.py-section {
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--bp-line-rule);
+  border-radius: var(--bp-radius-control);
+  background: var(--docs-card);
+  overflow-x: auto;
+}
+
+.py-section__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  color: var(--bp-text-primary);
+}
+
+.py-section__bar:hover {
+  background: var(--docs-well);
+}
+
+/* Beats the page heading sizes in global.css */
+.markdown .py-section h3.py-section__title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: var(--bp-font-weight-semibold);
+  letter-spacing: 0;
+}
+
+.markdown table.py-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-top: 1px solid var(--bp-line-rule);
+}
+
+.markdown table.py-table[hidden] {
+  display: none;
+}
+
+.py-table :is(th, td) {
+  padding: 0.75rem 1rem;
+  vertical-align: top;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.markdown table.py-table tr:first-child th {
+  border-top: none;
+}
+
+.markdown table.py-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.py-table__name {
+  margin-right: 0.5rem;
+  font-family: var(--ifm-font-family-monospace);
+  font-weight: 700;
+}
+
+.py-table__type {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 14px !important;
+  overflow-wrap: anywhere;
+}
+
+.py-table :is(.py-table__name, .py-table__type) p,
+.py-table td p {
+  display: inline;
+  margin: 0;
+}
+
+.py-table__default {
+  margin-top: 0.25rem;
+  color: var(--bp-text-secondary);
+}
+
+.badge.badge--required {
+  --ifm-badge-border-color: var(--bp-text-primary);
+}
+
+/* Copy-link and copy-signature icons: Ink, no fill */
+.py-anchor-link,
+.py-copy-button {
+  color: var(--bp-text-secondary);
+}
+
+.py-anchor-link:hover,
+.py-copy-button:hover {
+  color: var(--bp-text-primary);
+}
