@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200.18 200.18" width="200.18" height="200.18" role="img" aria-label="Bauplan">
+<title>Bauplan</title>
+<circle cx="41.85" cy="41.85" r="17.735" fill="#F02F0D"/>
+<circle cx="41.85" cy="100.09" r="17.735" fill="#F02F0D"/>
+<circle cx="41.85" cy="158.33" r="17.735" fill="#F02F0D"/>
+<circle cx="100.09" cy="41.85" r="17.735" fill="#47C6C8"/>
+<circle cx="100.09" cy="100.09" r="17.735" fill="#47C6C8"/>
+<circle cx="100.09" cy="158.33" r="17.735" fill="#47C6C8"/>
+<circle cx="158.33" cy="41.85" r="17.735" fill="#ECD02E"/>
+<circle cx="158.33" cy="100.09" r="17.735" fill="#ECD02E"/>
+<rect x="6.425" y="6.425" width="187.331" height="187.331" rx="33.129" fill="none" stroke="#F02F0D" stroke-width="12.849"/>
+</svg>

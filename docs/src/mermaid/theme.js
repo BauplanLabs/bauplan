@@ -9,7 +9,7 @@ const themeCSS = `
   }
 
   .label, .nodeLabel, .edgeLabel, .cluster-label, text {
-    font-family: 'Satoshi', sans-serif;
+    font-family: Systemia, Geist, system-ui, sans-serif;
     color: var(--diagram-text);
     fill: var(--diagram-text);
   }
@@ -121,14 +121,14 @@ const themeCSS = `
   /* white-space: pre lets snippets indent with plain spaces. */
   g.node.code .nodeLabel {
     color: var(--diagram-snippet-text);
-    font-family: 'IBMPlexMono', monospace;
+    font-family: 'Space Mono', ui-monospace, monospace;
     font-size: 13px;
     text-align: left;
     white-space: pre;
   }
   g.node.code .nodeLabel b {
     color: var(--diagram-text);
-    font-family: 'Satoshi', sans-serif;
+    font-family: Systemia, Geist, system-ui, sans-serif;
     font-size: 14px;
   }
 

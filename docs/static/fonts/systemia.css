@@ -1,0 +1,40 @@
+/* Systemia files live in docs bucket. These rules can't go in global.css: the build fails on font files it can't find. */
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/licensed/Systemia-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/licensed/Systemia-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/licensed/Systemia-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/licensed/Systemia-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/licensed/Systemia-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

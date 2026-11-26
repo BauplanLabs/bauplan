@@ -88,7 +88,7 @@ button.terminal-window__dot {
 }
 
 .terminal-window__dot--blue {
-  background: #00B0FF;
+  background: var(--bp-brand-seaglass);
 }
 
 .terminal-window__dot--yellow {
@@ -176,7 +176,7 @@ button.terminal-window__dot {
 }
 
 .terminal-window-closed__restore:hover {
-  border-color: #00B0FF;
+  border-color: var(--bp-text-primary);
 }
 
 /* Keeps the window's spot in the page while it is full screen */
