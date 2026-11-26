@@ -111,7 +111,7 @@
   --file-tree-hover: rgba(255, 255, 255, 0.06);
   --file-tree-folder: #bec3c9;
   --file-tree-python: #ffd600;
-  --file-tree-sql: #00b0ff;
+  --file-tree-sql: var(--bp-brand-seaglass);
   --file-tree-yaml: #ff5468;
   --file-tree-docs: #bec3c9;
   --file-tree-config: #8d949e;

@@ -57,7 +57,7 @@
   --diagram-danger-bg: #3a1419;
   --diagram-danger-text: #ffb3bd;
 
-  --diagram-git0: #00b0ff;
+  --diagram-git0: var(--bp-brand-seaglass);
   --diagram-git1: #ffd600;
   --diagram-git2: #ff3950;
   --diagram-git1-edge: transparent;

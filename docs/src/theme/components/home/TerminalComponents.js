@@ -6,7 +6,7 @@ export const Terminal = ({ children }) => {
         {/* buttons */}
         <div className="flex gap-2">
           <div className="w-3 h-3 bg-[#FF4C61] rounded-full"></div>
-          <div className="w-3 h-3 bg-[#00B0FF] rounded-full"></div>
+          <div className="w-3 h-3 bg-[var(--bp-brand-seaglass)] rounded-full"></div>
           <div className="w-3 h-3 bg-[#FFD600] rounded-full"></div>
         </div>
       </div>
@@ -21,7 +21,7 @@ export const Terminal = ({ children }) => {
 
 export const BauplanAsciiArt = () => {
   return (
-    <pre className="px-0 text-[#00B0FF] bg-[#262626] font-bold leading-tight mb-10 tracking-tight whitespace-pre text-[6px] sm:text-xs">
+    <pre className="px-0 text-[var(--bp-color-logo-red-on-dark)] bg-[#262626] font-bold leading-tight mb-10 tracking-tight whitespace-pre text-[6px] sm:text-xs">
       {`██████╗  █████╗ ██╗   ██╗██████╗ ██╗      █████╗ ███╗   ██╗
 ██╔══██╗██╔══██╗██║   ██║██╔══██╗██║     ██╔══██╗████╗  ██║
 ██████╔╝███████║██║   ██║██████╔╝██║     ███████║██╔██╗ ██║
@@ -48,7 +48,7 @@ export const TerminalLine = ({
           <span className="text-[#FFD600] mr-4">{prompt}</span>
           <span className="text-white font-semibold">{command}</span>
           {showCursor && (
-            <span className="inline-block w-2.5 h-5 bg-[#00B0FF] ml-1 animate-pulse"></span>
+            <span className="inline-block w-2.5 h-5 bg-[var(--bp-color-neutral-0)] ml-1 animate-pulse"></span>
           )}
         </div>
       )}

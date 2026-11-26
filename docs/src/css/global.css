@@ -24,58 +24,143 @@
   white-space: nowrap;
 }
 
+/* brand tokens */
+@import './brand/tokens.css';
+@import './brand/tokens.dark.css';
+
 /* fonts */
 @font-face {
-  font-family: 'Satoshi';
-  src: url('/fonts/Satoshi-Variable.ttf') format('truetype');
-  font-weight: 300 900;
+  font-family: 'Systemia';
+  src: url('/fonts/cfd50d9e422266aa.woff2') format('woff2');
+  font-weight: 400;
   font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-  font-family: 'IBMPlexMono';
-  src: url('/fonts/IBMPlexMono.ttf') format('truetype');
-  font-weight: normal;
+  font-family: 'Systemia';
+  src: url('/fonts/976d0baf693afd43.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/612f8d204449797d.woff2') format('woff2');
+  font-weight: 500;
   font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/1c1a1d7eaa6daba4.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Systemia';
+  src: url('/fonts/7924c0225ca6ba51.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/fonts/SpaceMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/fonts/SpaceMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
 }
 
 html {
-  --ifm-font-family-base: 'Satoshi', sans-serif;
-  --ifm-font-family-monospace: 'IBMPlexMono', monospace;
+  --ifm-font-family-base: var(--bp-font-family-sans);
+  --ifm-font-family-monospace: var(--bp-font-family-mono);
 
   /* DocSearch styles */
-  --docsearch-primary-color: #00B0FF;
-  --docsearch-soft-primary-color: rgba(0, 176, 255, 0.1);
-  --docsearch-highlight-color: #262626;
+  --docsearch-primary-color: var(--bp-text-primary);
+  --docsearch-soft-primary-color: var(--bp-surface-sunken);
+  --docsearch-highlight-color: var(--bp-text-primary);
   --docsearch-focus-color: var(--focus-ring-color);
-  --docsearch-logo-color: #00B0FF;
-  --docsearch-text-color: #000000;
-  --docsearch-secondary-text-color: #535353;
-  --docsearch-muted-color: #535353;
-  --docsearch-muted-color-darker: rgba(83, 83, 83, 0.25);
-  --docsearch-subtle-color: #f0efef;
-  --docsearch-icon-color: #535353;
+  --docsearch-logo-color: var(--bp-text-primary);
+  --docsearch-text-color: var(--bp-text-primary);
+  --docsearch-secondary-text-color: var(--bp-text-secondary);
+  --docsearch-muted-color: var(--bp-text-secondary);
+  --docsearch-muted-color-darker: var(--bp-line-rule);
+  --docsearch-subtle-color: var(--bp-line-rule);
+  --docsearch-icon-color: var(--bp-text-secondary);
   --docsearch-icon-stroke-width: 1.4;
-  --docsearch-key-color: #262626;
-  --docsearch-key-background: #f7f7f7;
-  --docsearch-key-pressed-shadow: inset 0 2px 4px rgba(83, 83, 83, 0.25);
-  --docsearch-error-color: #e84054;
-  --docsearch-success-color: #e8f5e9;
-  --docsearch-background-color: #f7f7f7;
-  --docsearch-container-background: rgba(38, 38, 38, 0.5);
-  --docsearch-modal-background: #f7f7f7;
-  --docsearch-modal-shadow: rgba(0, 0, 0, 0.2) 0px 12px 28px 0px,
-    rgba(0, 0, 0, 0.1) 0px 2px 4px 0px,
-    rgba(255, 255, 255, 0.05) 0px 0px 0px 1px inset;
-  --docsearch-searchbox-background: rgba(255, 255, 255, 0.65);
-  --docsearch-searchbox-focus-background: #ffffff;
-  --docsearch-search-button-background: #ffffff;
-  --docsearch-search-button-text-color: #535353;
-  --docsearch-hit-color: #444950;
-  --docsearch-hit-highlight-color: rgba(0, 176, 255, 0.1);
-  --docsearch-hit-background: #ffffff;
-  --docsearch-footer-background: #ffffff;
-  --docsearch-footer-shadow: 0 -1px 0 0 #f0efef;
+  --docsearch-key-color: var(--bp-text-primary);
+  --docsearch-key-background: var(--bp-surface-sunken);
+  --docsearch-key-shadow: none;
+  --docsearch-key-pressed-shadow: none;
+  --docsearch-error-color: var(--bp-role-alert);
+  --docsearch-success-color: var(--bp-color-seaglass-100);
+  --docsearch-background-color: var(--bp-surface-raised);
+  --docsearch-container-background: color-mix(in srgb, var(--bp-brand-ink) 50%, transparent);
+  --docsearch-modal-background: var(--bp-surface-raised);
+  --docsearch-modal-shadow: 0 0 0 1px var(--bp-line-rule);
+  --docsearch-searchbox-background: var(--bp-surface-base);
+  --docsearch-searchbox-focus-background: var(--bp-surface-base);
+  --docsearch-search-button-background: var(--bp-surface-base);
+  --docsearch-search-button-text-color: var(--bp-text-secondary);
+  --docsearch-hit-color: var(--bp-text-primary);
+  --docsearch-hit-highlight-color: var(--bp-surface-sunken);
+  --docsearch-hit-background: var(--bp-surface-base);
+  --docsearch-footer-background: var(--bp-surface-base);
+  --docsearch-footer-shadow: 0 -1px 0 0 var(--bp-line-rule);
 
   scroll-padding-top: 65px; /* Match navbar's height */
 }
@@ -87,37 +172,78 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
 }
 
 :root {
-  --ifm-color-primary: #00B0FF;
-  /* Light mode: links and selected nav items are brand black */
-  --accent-text: var(--ifm-font-color-base);
-  --nav-active-text: var(--ifm-font-color-base);
+  /* No colour accent for interface: Ink does the work */
+  --ifm-color-primary: var(--bp-color-neutral-900);
+  --ifm-color-primary-dark: var(--bp-color-neutral-900);
+  --ifm-color-primary-darker: var(--bp-color-neutral-900);
+  --ifm-color-primary-darkest: var(--bp-color-neutral-900);
+  --ifm-color-primary-light: var(--bp-color-neutral-800);
+  --ifm-color-primary-lighter: var(--bp-color-neutral-700);
+  --ifm-color-primary-lightest: var(--bp-color-neutral-600);
+  --ifm-font-color-base: var(--bp-text-primary);
+  --ifm-color-content-secondary: var(--bp-text-secondary);
+  --accent-text: var(--bp-text-primary);
+  --nav-active-text: var(--bp-text-primary);
   --ifm-link-color: var(--accent-text);
+  --ifm-menu-color: var(--bp-text-secondary);
   --ifm-menu-color-active: var(--nav-active-text);
   --ifm-tabs-color-active: var(--nav-active-text);
-  --ifm-tag-color-border: #008ECC;
-  --ifm-pagination-nav-color-hover: #00B0FF;
+  --ifm-tag-color-border: var(--bp-line-branch);
+  --ifm-pagination-nav-color-hover: var(--bp-text-primary);
   --ifm-hover-link-color: var(--accent-text);
   --ifm-link-hover-color: var(--accent-text);
-  --ifm-hover-overlay: rgba(0, 176, 255, 0.1);
+  --ifm-hover-overlay: color-mix(in srgb, var(--bp-text-primary) 6%, transparent);
   --ifm-breadcrumb-color-active: var(--docsearch-text-color);
   --ifm-color-secondary-contrast-background: transparent;
   --ifm-color-success-contrast-background: transparent;
   --ifm-color-warning-contrast-background: transparent;
   --ifm-color-danger-contrast-background: transparent;
 
-  --ifm-code-background: #E3F2FD;
-  --ifm-background-surface-color: #f7f7f7;
-  --ifm-footer-background-color: #f7f7f7;
-  --ifm-background-color: #f7f7f7;
-  --ifm-card-background-color: #ffffff;
+  --ifm-code-background: var(--bp-color-seaglass-100);
+  --ifm-background-color: var(--bp-surface-raised);
+  --ifm-background-surface-color: var(--bp-surface-raised);
+  --ifm-footer-background-color: var(--bp-surface-raised);
+  --ifm-navbar-background-color: var(--bp-surface-base);
+  --ifm-card-background-color: var(--bp-surface-base);
+  --ifm-toc-border-color: var(--bp-line-rule);
 
-  --focus-ring-color: #262626;
-  --breadcrumb-link-color: #5c5c5c;
+  --focus-ring-color: var(--bp-text-primary);
+  --breadcrumb-link-color: var(--bp-text-secondary);
 
   /* Code blocks, terminals and file trees */
-  --code-background: #ffffff;
-  --code-title-background: #f6f8fa;
-  --code-border: #e5e7eb;
+  --code-background: var(--bp-surface-base);
+  --code-title-background: var(--bp-surface-sunken);
+  --code-border: var(--bp-line-rule);
+}
+
+/* Headings: page title Medium 40/44, h2 Regular 28/34, h3 Regular 22/28,
+   all at -2% tracking. Card titles and the docs home page keep their own */
+html:not(.docs-doc-id-tutorial\/index) .markdown h1 {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: var(--bp-font-weight-medium);
+  letter-spacing: -0.02em;
+}
+
+html:not(.docs-doc-id-tutorial\/index) .markdown h2:not([class*="cardTitle"]) {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: var(--bp-font-weight-regular);
+  letter-spacing: -0.02em;
+}
+
+html:not(.docs-doc-id-tutorial\/index) .markdown h3 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: var(--bp-font-weight-regular);
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 768px) {
+  html:not(.docs-doc-id-tutorial\/index) .markdown h1 {
+    font-size: 32px;
+    line-height: 36px;
+  }
 }
 
 /* Keyboard focus ring for every link and control */
@@ -177,7 +303,7 @@ div[class*="codeBlockContainer"] div[class*="codeBlockTitle"] {
 
 pre[class*="language-text"] code,
 pre[class*="language-text"] code span {
-  color: #222 !important;
+  color: var(--bp-text-primary) !important;
 }
 
 a:hover {
@@ -193,26 +319,32 @@ a > code {
 }
 
 a:has(> code):hover code {
-  background: #f0f8ff;
+  background: var(--bp-color-seaglass-200);
 }
 
-/* Links in text: surrounding text colour, brand-blue underline. Admonition
-   links excluded */
+/* Links in text: surrounding text colour, 1px Neutral 400 underline; on hover
+   the underline turns Ink at 2px. Admonition links excluded */
 .markdown :is(p, li, td, th, blockquote):not(.theme-admonition *) a:not(.hash-link):not(:has(> code)) {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--ifm-color-primary);
-  text-decoration-thickness: 2px;
+  text-decoration-color: var(--bp-line-branch);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 .markdown :is(p, li, td, th, blockquote):not(.theme-admonition *) a:not(.hash-link):not(:has(> code)):hover {
-  color: var(--ifm-color-primary);
+  color: inherit;
+  text-decoration-color: var(--bp-text-primary);
+  text-decoration-thickness: 2px;
 }
 
-/* Linked code: inline code with a brand-blue bottom border */
+/* Linked code: inline code with a 1px Neutral 400 bottom border, Ink on hover */
 .markdown a[href] > code {
-  border-bottom: 2px solid var(--ifm-color-primary);
+  border-bottom: 1px solid var(--bp-line-branch);
+}
+
+.markdown a[href]:hover > code {
+  border-bottom-color: var(--bp-text-primary);
 }
 
 /* Code in table-of-contents entries: the entry's colour */
@@ -282,73 +414,25 @@ footer {
 
 /* Dark theme */
 [data-theme='dark'] {
-  --ifm-tag-color-border: #FFD600;
-  /* Inline code background: brand-yellow tint */
-  --ifm-code-background: rgba(255, 214, 0, 0.12);
-  --ifm-background-color: #151616;
-  --ifm-background-surface-color: #151616;
-  --ifm-footer-background-color: #151616;
-  --ifm-card-background-color: #262626;
-  --focus-ring-color: #00B0FF;
-  --accent-text: #00B0FF;
-  --nav-active-text: #00B0FF;
-  --breadcrumb-link-color: #9b9b9b;
+  --ifm-color-primary: var(--bp-color-neutral-0);
+  --ifm-color-primary-dark: var(--bp-color-neutral-50);
+  --ifm-color-primary-darker: var(--bp-color-neutral-100);
+  --ifm-color-primary-darkest: var(--bp-color-neutral-200);
+  --ifm-color-primary-light: var(--bp-color-neutral-0);
+  --ifm-color-primary-lighter: var(--bp-color-neutral-0);
+  --ifm-color-primary-lightest: var(--bp-color-neutral-0);
+  --ifm-code-background: var(--bp-color-neutral-800);
+  --ifm-background-color: var(--bp-surface-base);
+  --ifm-background-surface-color: var(--bp-surface-base);
+  --ifm-footer-background-color: var(--bp-surface-base);
+  --ifm-card-background-color: var(--bp-surface-raised);
 
   /* Code blocks, terminals and file trees */
-  --code-background: #1e1e1e;
-  --code-title-background: #252526;
-  --code-border: #333333;
-
-  /* DocSearch – dark theme */
-  --docsearch-primary-color: #00B0FF;
-  --docsearch-soft-primary-color: rgba(0, 176, 255, 0.1);
-  --docsearch-highlight-color: #00B0FF;
-  --docsearch-focus-color: var(--focus-ring-color);
-  --docsearch-text-color: #e0e0e0;
-  --docsearch-secondary-text-color: #9b9b9b;
-  --docsearch-muted-color: #9b9b9b;
-  --docsearch-muted-color-darker: rgba(155, 155, 155, 0.25);
-  --docsearch-subtle-color: #2f2f2f;
-  --docsearch-icon-color: #9b9b9b;
-  --docsearch-key-color: #9b9b9b;
-  --docsearch-key-background: #2f2f2f;
-  --docsearch-key-shadow: none;
-  --docsearch-key-pressed-shadow: none;
-  --docsearch-background-color: #2f2f2f;
-  --docsearch-container-background: rgba(0, 0, 0, 0.7);
-  --docsearch-modal-background: #1a1a1a;
-  --docsearch-modal-shadow: rgba(0, 0, 0, 0.4) 0px 12px 28px 0px,
-    rgba(0, 0, 0, 0.3) 0px 2px 4px 0px,
-    rgba(255, 255, 255, 0.05) 0px 0px 0px 1px inset;
-  --docsearch-searchbox-background: #262626;
-  --docsearch-searchbox-focus-background: #262626;
-  --docsearch-search-button-background: #262626;
-  --docsearch-search-button-text-color: #9b9b9b;
-  --docsearch-hit-color: #e0e0e0;
-  --docsearch-hit-highlight-color: rgba(0, 176, 255, 0.1);
-  --docsearch-hit-background: #262626;
-  --docsearch-footer-background: #1a1a1a;
-  --docsearch-footer-shadow: 0 -1px 0 0 #2f2f2f;
-}
-
-[data-theme='dark'] :not(pre) > code {
-  color: #ffe666;
-  border-color: rgba(255, 214, 0, 0.25);
-}
-
-/* Dark mode linked code: yellow, like other inline code */
-[data-theme='dark'] a[href] > code {
-  color: #ffe666;
+  --code-background: var(--bp-color-seaglass-900);
 }
 
 [data-theme='dark'] a:has(> code):hover code {
-  background: rgba(255, 214, 0, 0.2);
-}
-
-/* Code blocks */
-[data-theme='dark'] pre[class*="language-text"] code,
-[data-theme='dark'] pre[class*="language-text"] code span {
-  color: #bbb !important;
+  background: var(--bp-color-neutral-700);
 }
 
 /* Admonitions */
@@ -388,7 +472,7 @@ footer {
 
 .tabs__item:hover {
   background-color: transparent;
-  border-bottom: 2px solid rgba(0, 176, 255, 0.3);
+  border-bottom: 2px solid var(--bp-line-branch);
 }
 
 .tabs__item--active,

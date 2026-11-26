@@ -18,6 +18,7 @@ export default {
     "Version, build, and ship data pipelines like code, on a serverless Apache Iceberg lakehouse.",
   url: siteUrl,
   baseUrl: "/",
+  favicon: "favicon.svg",
   // Site-wide structured data. Per-page TechArticle is added in
   // src/theme/DocItem/Layout; BreadcrumbList is emitted by the theme already.
   headTags: [
@@ -133,8 +134,10 @@ export default {
     ],
     navbar: {
       logo: {
-        src: "img/bauplan_nav_logo.png",
-        srcDark: "img/bauplan_logo.png",
+        alt: "Bauplan",
+        src: "img/brand/bauplan-lockup-default.svg",
+        srcDark: "img/brand/bauplan-lockup-on-ink.svg",
+        height: 28,
         href: "/",
       },
       items: [
@@ -161,8 +164,9 @@ export default {
     footer: {
       logo: {
         alt: "Bauplan Labs",
-        src: "img/bauplan_nav_logo.png",
-        srcDark: "img/bauplan_logo.png",
+        src: "img/brand/bauplan-icon-default.svg",
+        srcDark: "img/brand/bauplan-icon-on-ink.svg",
+        height: 24,
         href: "https://bauplanlabs.com",
       },
       copyright: `Copyright © ${new Date().getFullYear()} Bauplan Inc.<br/> All rights reserved · <a href="https://bauplanlabs.com/website-terms-conditions" class="footer-terms-link">Terms & Conditions</a>`,
@@ -202,7 +206,7 @@ export default {
           gridLineStartPadding: 40
         },
         themeVariables: {
-          fontFamily: "Satoshi, sans-serif",
+          fontFamily: "Systemia, Geist, system-ui, sans-serif",
           fontSize: "14px",
         },
         themeCSS,

@@ -7,16 +7,17 @@
 /* Level-1 category headers + top-level standalone links — dominant tier */
 .theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link,
 .theme-doc-sidebar-item-link-level-1 > .menu__link {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: var(--bp-font-weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.1em;
+  color: var(--bp-text-secondary);
 }
 
 /* Level-2 subcategory headers — subordinate tier, sentence case */
 .theme-doc-sidebar-item-category-level-2 > .menu__list-item-collapsible > .menu__link {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: var(--bp-font-weight-medium);
   text-transform: none;
   letter-spacing: 0.2px;
 }
@@ -24,8 +25,8 @@
 /* Level-3+ subcategory headers — lighter weight, blends toward leaf items */
 .theme-doc-sidebar-item-category-level-3 > .menu__list-item-collapsible > .menu__link,
 .theme-doc-sidebar-item-category-level-4 > .menu__list-item-collapsible > .menu__link {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: var(--bp-font-weight-regular);
   text-transform: none;
   letter-spacing: 0;
 }
@@ -36,31 +37,44 @@
   padding-top: 4px;
 }
 
-/* Active/selected state - blue left border + color, no background fill */
+/* Active/selected state - Ink Medium on the sunken ground, 2px Ink left bar */
 .menu__link--active {
-  border-left: 3px solid var(--ifm-color-primary, #00B0FF) !important;
+  border-left: 2px solid var(--bp-text-primary) !important;
   color: var(--nav-active-text) !important;
-  font-weight: 600 !important;
   padding-left: 18px !important;
-  background-color: transparent !important;
+  background-color: var(--bp-surface-sunken) !important;
 }
 
-/* Category headers that are also the active page — left border + no background */
-.menu__list-item-collapsible .menu__link--active {
-  background-color: transparent !important;
+.menu__link--active[aria-current="page"] {
+  font-weight: var(--bp-font-weight-medium) !important;
+}
+
+/* Category headers that are the current page get the sunken ground too. Infima
+   clears it with `.menu__list-item-collapsible:not(#\#):not(#\#) .menu__link--active`,
+   so this matches that specificity */
+.menu__list-item-collapsible:not(#\#):not(#\#) .menu__link--active[aria-current="page"] {
+  background-color: var(--bp-surface-sunken) !important;
+}
+
+/* Level-1 headers keep their weight and colour when they are the current page */
+.theme-doc-sidebar-item-link-level-1 > .menu__link--active[aria-current="page"],
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link--active[aria-current="page"] {
+  font-weight: var(--bp-font-weight-semibold) !important;
 }
 
 /* Category headers that are the current page keep their text in place under the
-   3px border */
+   2px border */
 .menu__list-item-collapsible .menu__link--active[aria-current="page"] {
-  padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 3px) !important;
+  padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 2px) !important;
 }
 
-/* Category headers that are NOT the current page — no border. Same padding as
-   when unselected, so the label doesn't shift while one of its pages is open */
+/* Category headers that are NOT the current page — no border, no ground. Same
+   padding as when unselected, so the label doesn't shift while
+   one of its pages is open */
 .menu__list-item-collapsible .menu__link--active:not([aria-current="page"]) {
   border-left: none !important;
   padding-left: var(--ifm-menu-link-padding-horizontal) !important;
+  background-color: transparent !important;
 }
 
 /* Remove the full-width background on active category-with-link (e.g. "Git for Data") */
@@ -74,11 +88,11 @@
 .theme-doc-sidebar-item-link-level-4 > .menu__link {
   padding-left: 1rem;
   margin-left: 1rem;
-  font-weight: 400;
-  font-size: 13px;
-  color: var(--ifm-menu-color, #4B5563);
-  /* The active bar animates in from brand blue instead of the text colour */
-  border-left-color: var(--ifm-color-primary);
+  font-weight: var(--bp-font-weight-regular);
+  font-size: 15px;
+  color: var(--ifm-menu-color);
+  /* The active bar animates in from Ink instead of the text colour */
+  border-left-color: var(--bp-text-primary);
   transition: background-color 0.3s, border-left 0.3s, padding-left 0.3s;
 }
 
@@ -91,7 +105,7 @@
 }
 
 .menu__list:has(> .theme-doc-sidebar-item-category) > .theme-doc-sidebar-item-link > .menu__link--active {
-  padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 3px) !important;
+  padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 2px) !important;
 }
 
 /* Sidebar chevrons — thinner, smaller */
@@ -117,8 +131,8 @@
 
 /* Standalone doc items styled as category headers (e.g. single-page integrations) */
 .sidebar-standalone-header > .menu__link {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: var(--bp-font-weight-medium);
   text-transform: none;
   letter-spacing: 0.2px;
   padding-left: var(--ifm-menu-link-padding-horizontal) !important;

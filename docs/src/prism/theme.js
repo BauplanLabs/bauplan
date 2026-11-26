@@ -1,48 +1,58 @@
-// Code block colours in the brand palette: keywords blue, strings red,
-// literals yellow, comments muted. Everything else is plain text.
-const makeTheme = ({ plain, background, keyword, string, literal, boolean, comment }) => ({
+// Code block colours from the Bauplan brand tokens. Keywords Canary, function
+// and class names Coral, strings Seaglass, literals Canary, comments Neutral.
+// Everything else is plain text.
+const makeTheme = ({ plain, background, keyword, func, string, literal, decorator, punctuation, comment }) => ({
   plain: { color: plain, backgroundColor: background },
   styles: [
     {
-      types: ["keyword", "builtin", "decorator", "key", "atrule", "tag", "selector"],
+      types: ["keyword", "builtin", "key", "atrule", "tag", "selector"],
       style: { color: keyword },
+    },
+    {
+      types: ["function", "class-name"],
+      style: { color: func },
     },
     {
       types: ["string", "char", "attr-value", "regex", "url"],
       style: { color: string },
     },
     {
-      types: ["number", "constant", "symbol"],
+      types: ["number", "constant", "symbol", "boolean", "null"],
       style: { color: literal },
     },
     {
-      types: ["boolean", "null"],
-      style: { color: boolean },
+      types: ["decorator"],
+      style: { color: decorator },
     },
+    // Prism tags a decorator's @ as punctuation too, and punctuation wins, so
+    // only themes that colour punctuation like decorators set it
+    ...(punctuation ? [{ types: ["punctuation"], style: { color: punctuation } }] : []),
     {
       types: ["comment", "prolog", "doctype", "cdata"],
-      style: { color: comment, fontStyle: "italic" },
+      style: { color: comment },
     },
   ],
 });
 
 export const lightTheme = makeTheme({
-  plain: "#1f2328",
-  background: "#ffffff",
-  keyword: "#006a9a",
-  string: "#c8001a",
-  literal: "#735f00",
-  // None, True and False: dark yellow reads as olive on white
-  boolean: "#006a9a",
-  comment: "#6a737d",
+  plain: "#1B1616", // Ink
+  background: "#FFFFFF", // Paper White
+  keyword: "#6F690F", // Canary 700
+  func: "#BC260A", // Coral 600
+  string: "#3A6B72", // Seaglass 700
+  literal: "#6F690F", // Canary 700
+  decorator: "#635959", // Neutral 600
+  comment: "#635959", // Neutral 600
 });
 
 export const darkTheme = makeTheme({
-  plain: "#e4e4e7",
-  background: "#1e1e1e",
-  keyword: "#00b0ff",
-  string: "#ff5468",
-  literal: "#ffd600",
-  boolean: "#ffd600",
-  comment: "#8d949e",
+  plain: "#FFFFFF", // Paper White
+  background: "#001F23", // Seaglass 900
+  keyword: "#E9DE4D", // Canary 400
+  func: "#F66C54", // Coral 400
+  string: "#7DC3CC", // Seaglass 500
+  literal: "#E9DE4D", // Canary 400
+  decorator: "#C4BEBD", // Neutral 300
+  punctuation: "#C4BEBD", // Neutral 300
+  comment: "#A39B9A", // Neutral 400
 });

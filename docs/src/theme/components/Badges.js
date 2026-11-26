@@ -2,10 +2,11 @@ import React from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
 
 export function AdvancedBadge() {
-  const { colorMode } = useColorMode();
-  const style = colorMode === 'dark'
-    ? { backgroundColor: '#FFD600', borderColor: '#FFD600', color: '#000' }
-    : { backgroundColor: '#00B0FF', borderColor: '#00B0FF', color: '#fff' };
+  const style = {
+    backgroundColor: 'transparent',
+    borderColor: 'var(--bp-line-branch)',
+    color: 'var(--bp-text-primary)',
+  };
   return <span className="badge" style={style}>Advanced</span>;
 }
 
