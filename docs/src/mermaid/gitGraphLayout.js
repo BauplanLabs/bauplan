@@ -164,13 +164,14 @@ export function layOutGitGraph(svg) {
   const failedMerges = findFailedMerges(svg);
   layOutCommitLabels(labels, failedMerges);
   svg.querySelectorAll("g.branchLabel").forEach(moveBranchLabel);
-  // Before the yellow edges below, so a failed merge line doesn't get one
+  // Before the edges below, so a failed merge line doesn't get one
   drawFailedMerges(svg, failedMerges);
 
-  // A wider copy under each yellow line draws its edge on the light page
-  svg.querySelectorAll("path.arrow1").forEach((line) => {
+  // A wider copy under each branch line draws its 1px edge
+  svg.querySelectorAll("path.arrow0, path.arrow1, path.arrow2").forEach((line) => {
+    const branch = line.getAttribute("class").match(/arrow(\d)/)[1];
     const edge = line.cloneNode();
-    edge.setAttribute("class", "arrow-edge");
+    edge.setAttribute("class", `arrow-edge arrow-edge${branch}`);
     line.before(edge);
   });
 

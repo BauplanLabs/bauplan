@@ -68,16 +68,26 @@ export function CliOption({
 
 export function CliArguments({ children }) {
   return (
-    <ul className="my-4">{children}</ul>
+    <table>
+      <thead>
+        <tr>
+          <th>Argument</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
   );
 }
 
 export function CliArgument({ name, children }) {
   return (
-    <li>
-      <code>{name}</code>
-      {children ? <> - {children}</> : null}
-    </li>
+    <tr>
+      <td>
+        <code>{name}</code>
+      </td>
+      <td>{children}</td>
+    </tr>
   );
 }
 

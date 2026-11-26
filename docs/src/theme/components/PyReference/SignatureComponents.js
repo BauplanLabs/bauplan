@@ -46,7 +46,7 @@ export function PySignature({ name, children, returns }) {
           onClick={handleCopy}
           title={copied ? 'Copied!' : 'Copy'}
           style={{ position: 'absolute', top: '0.5rem', right: '0.5rem' }}
-          className="clean-btn opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-gray-400 hover:text-gray-200 p-1 rounded"
+          className="py-copy-button clean-btn opacity-0 group-hover:opacity-100 transition-opacity duration-150 p-1 rounded"
         >
           {copied ? <Check size={16} /> : <Copy size={16} />}
         </button>
