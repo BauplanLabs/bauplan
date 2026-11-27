@@ -175,19 +175,19 @@ const redirects = [
   },
   {
     from: "/integrations/notebooks_data_apps",
-    to: "/integrations/notebooks-data-apps",
+    to: "/how-to/consume/build-a-data-app",
   },
   {
-    from: "/integrations/notebooks_data_apps/jupyter_notebooks",
-    to: "/integrations/notebooks-data-apps/jupyter-notebooks",
-  },
-  {
-    from: "/integrations/notebooks_data_apps/marimo",
-    to: "/integrations/notebooks-data-apps/marimo",
+    from: "/integrations/notebooks-data-apps",
+    to: "/how-to/consume/build-a-data-app",
   },
   {
     from: "/integrations/notebooks_data_apps/streamlit",
-    to: "/integrations/notebooks-data-apps/streamlit",
+    to: "/how-to/consume/build-a-data-app",
+  },
+  {
+    from: "/integrations/notebooks-data-apps/streamlit",
+    to: "/how-to/consume/build-a-data-app",
   },
   {
     from: "/integrations/bi_tools_postgres",
