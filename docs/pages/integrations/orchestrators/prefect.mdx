@@ -9,12 +9,12 @@ Bauplan exposes a Python SDK that lets you do everything with your lakehouse in 
 
 ## Quickstart: Run a Bauplan pipeline from a Prefect flow
 
-**Goal:** call a [Bauplan project](/concepts/projects) from a Prefect flow in the smallest possible way: authenticate, run, check status, and fail the flow if the Bauplan job fails.
+**Goal:** call a [Bauplan project](/how-to/build-pipelines/how-to-set-up-a-project) from a Prefect flow in the smallest possible way: authenticate, run, check status, and fail the flow if the Bauplan job fails.
 
 ## Prerequisites
 
 - Python 3.11+ installed.
-- A [Bauplan project](/concepts/projects) (a folder containing your pipeline code and `bauplan_project.yml`).
+- A [Bauplan project](/how-to/build-pipelines/how-to-set-up-a-project) (a folder containing your pipeline code and `bauplan_project.yml`).
 - A [Bauplan API key](/learn/install-bauplan#get-an-api-key) (via environment or passed to the client).
 - Prefect 3 installed.
 
@@ -128,7 +128,7 @@ When running Bauplan with an orchestrator, parameters are the key to making your
 
 Instead of hardcoding values, parameters let you control your pipeline logic in Bauplan without changing the code. They show up in your SQL or Python models as templated values. Typical uses: date filters and row limits. This is especially important in scheduled environments, where orchestrators trigger the same job many times, so the same flow can run daily with different inputs. To learn how to set up parameters in Bauplan, see [this page](/reference/cli#bauplan-parameter-set).
 
-Suppose you have a [Bauplan model](/concepts/models) that filters rows by a parameter `start_time`:
+Suppose you have a [Bauplan model](/concepts/pipelines#anatomy-of-a-model) that filters rows by a parameter `start_time`:
 
 ```yaml
 # bauplan_project.yml
