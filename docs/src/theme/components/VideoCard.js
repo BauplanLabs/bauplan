@@ -29,12 +29,11 @@ export function VideoCard({ id, title, duration, blurb, start }) {
 
   return (
     <div
-      className="flex flex-col overflow-hidden rounded-lg
-            bg-[var(--ifm-card-background-color)]
-            shadow-md
-            border border-transparent
-            transition-all duration-300 ease-in-out
-            hover:-translate-y-2 hover:border-[var(--ifm-link-hover-color)]"
+      className="flex flex-col overflow-hidden rounded-[var(--bp-radius-control)]
+            bg-[var(--docs-card)]
+            border border-solid border-[var(--bp-line-rule)]
+            transition-colors duration-200
+            hover:border-[var(--bp-text-primary)]"
     >
       <div className="relative aspect-video bg-black">
         {playing ? (
@@ -77,8 +76,8 @@ export function VideoCard({ id, title, duration, blurb, start }) {
       </div>
 
       <div className="p-4 text-[var(--docsearch-text-color)]">
-        <div className="font-semibold">{title}</div>
-        {blurb && <div className="mt-1 text-sm">{blurb}</div>}
+        <div className="text-[22px] leading-[28px] font-normal tracking-[-0.02em]">{title}</div>
+        {blurb && <div className="mt-2 text-[15px] leading-[22px] text-[var(--bp-text-secondary)]">{blurb}</div>}
       </div>
     </div>
   );
