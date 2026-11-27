@@ -86,6 +86,7 @@ SIMD
 Snowflake
 Spotify
 SQL
+SQLGlot
 SSM
 Streamlit
 subagents
