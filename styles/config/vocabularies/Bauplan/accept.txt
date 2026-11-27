@@ -35,6 +35,7 @@ FHV
 Fivetran
 GCP
 GCS
+GiB
 GPT
 hardcoding
 HMAC
@@ -56,6 +57,7 @@ markitdown
 Matplotlib
 MCP
 Metabase
+MiB
 MIT
 nada
 [Nn]amespaces
@@ -99,6 +101,7 @@ transactionality
 Trino
 TSO
 [Uu]npartitioned
+unnest
 UTC
 UUID
 uv
