@@ -7,12 +7,12 @@ Bauplan exposes a Python SDK that lets you do everything with your lakehouse in 
 
 ## Quickstart: Run a Bauplan pipeline from a Temporal workflow
 
-**Goal:** call a [Bauplan project](/concepts/projects) from a Temporal Workflow in the smallest possible way: authenticate, run, check status, and fail the Workflow if the Bauplan job fails.
+**Goal:** call a [Bauplan project](/how-to/build-pipelines/how-to-set-up-a-project) from a Temporal Workflow in the smallest possible way: authenticate, run, check status, and fail the Workflow if the Bauplan job fails.
 
 ## Prerequisites
 
 - Python 3.11-3.12 (Bauplan supports 3.11+; the Temporal Python SDK supports modern Python 3.x and is distributed on PyPI as `temporalio`).
-- A [Bauplan project](/concepts/projects) (a folder containing your pipeline code and `bauplan_project.yml`).
+- A [Bauplan project](/how-to/build-pipelines/how-to-set-up-a-project) (a folder containing your pipeline code and `bauplan_project.yml`).
 - A [Bauplan API key](/learn/install-bauplan#get-an-api-key) (via environment or passed to the client).
 - Temporal installed for local development:
   - Install the Temporal CLI and start the dev server with `temporal server start-dev`. This also launches the Web UI at `http://localhost:8233`.
