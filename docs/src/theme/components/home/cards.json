@@ -14,7 +14,7 @@
       "cards": [
         { "icon": "GitBranch", "href": "/concepts/catalog-and-branches", "title": "Git for Data", "description": "Branch, commit, and roll back your data like code." },
         { "icon": "BookOpen", "href": "/concepts/pipelines", "title": "Core Concepts", "description": "Pipelines, tables, and semantics." },
-        { "icon": "Workflow", "href": "/common-scenarios/", "title": "Common Workflows", "description": "Patterns for scheduling, parameters, and conflicts." },
+        { "icon": "Workflow", "href": "/how-to/organize-code/how-to-structure-a-bauplan-repository", "title": "How-to guides", "description": "Ingest, build, publish, and operate pipelines on Bauplan." },
         { "icon": "Blocks", "href": "/integrations/", "title": "Integrations", "description": "Use Bauplan with orchestrators, notebooks, and BI tools." }
       ]
     }

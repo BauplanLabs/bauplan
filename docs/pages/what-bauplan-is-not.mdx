@@ -12,7 +12,7 @@ Bauplan is a data platform built on Apache Iceberg with Git-like semantics. It h
 
 **Open formats, your storage.** [Iceberg Tables](/concepts/tables), stored in your bucket and exposed through the Iceberg REST protocol. Any engine that speaks Iceberg REST can read them, so your data is never locked in.
 
-**Everything is code.** Tables are [produced by code](/overview/execution-model), and each commit records the code that created it. Every change to the lake is a script you can review, version, and rerun.
+**Everything is code.** Tables are [produced by code](/concepts/pipelines#execution-model), and each commit records the code that created it. Every change to the lake is a script you can review, version, and rerun.
 
 **Branches make changes safe.** A [data branch](/concepts/catalog-and-branches#data-branches) is a zero-copy view of the whole lake, and creating one is cheap. You iterate on production data in a branch, and production changes only when you merge.
 
