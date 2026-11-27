@@ -208,7 +208,7 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
   --ifm-background-color: var(--docs-page);
   --ifm-background-surface-color: var(--docs-card);
   --ifm-footer-background-color: var(--docs-page);
-  --ifm-navbar-background-color: var(--docs-card);
+  --ifm-navbar-background-color: var(--docs-page);
   --ifm-card-background-color: var(--docs-card);
   --ifm-toc-border-color: var(--bp-line-rule);
 
@@ -311,7 +311,7 @@ pre[class*="language-text"] code span {
   color: var(--bp-text-primary) !important;
 }
 
-a:hover {
+a:not(.button):hover {
   color: var(--accent-text);
 }
 
@@ -461,6 +461,9 @@ footer {
   --docs-page: var(--bp-color-neutral-900);
   --docs-card: var(--bp-color-neutral-800);
   --docs-well: var(--bp-color-neutral-800);
+
+  /* Text on Paper White fills, such as a hovered outline button */
+  --ifm-font-color-base-inverse: var(--bp-brand-ink);
 }
 
 [data-theme='dark'] a:has(> code):hover code {
@@ -481,6 +484,21 @@ footer {
 
 /* Python and CLI reference */
 @import './reference.css';
+
+/* Docs homepage hero: title in the web H1 size, Systemia Medium, -2% */
+.home-hero__title {
+  margin-bottom: 1.5rem;
+  font-size: clamp(32px, 2.92vw, 56px);
+  line-height: 1.05;
+  font-weight: var(--bp-font-weight-medium);
+  letter-spacing: -0.02em;
+}
+
+.home-hero__illustration {
+  width: 100%;
+  height: auto;
+}
+
 
 /* Tabs - faint bottom line on hover */
 .tabs__item {
