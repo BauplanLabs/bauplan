@@ -9,8 +9,8 @@ import {
   Blocks,
   Zap,
 } from "lucide-react";
+import { useDoc } from "@docusaurus/plugin-content-docs/client";
 import cards from "./cards.json";
-import { HeroDiagram } from "./HeroDiagram";
 
 // The card data lives in cards.json so scripts/generate-llm-docs.js can render
 // the same links into the markdown version of the landing page.
@@ -25,22 +25,39 @@ const icons = {
   Zap,
 };
 
-const cardClass = `group flex items-start p-6 rounded-lg
-  bg-[var(--ifm-card-background-color)]
-  transition-all duration-300 ease-in-out hover:-translate-y-2
-  shadow-md
-  border border-transparent
-  hover:border-[var(--ifm-link-hover-color)] hover:text-[var(--ifm-link-hover-color)]
+// Cards: Paper White, 1px rule border, no shadow; the border turns Ink on hover
+const cardClass = `group flex items-start p-6 rounded-[var(--bp-radius-control)]
+  bg-[var(--docs-card)]
+  border border-solid border-[var(--bp-line-rule)]
+  transition-colors duration-200
+  hover:border-[var(--bp-text-primary)]
   no-underline`;
 
-export const HeroIntro = ({ children }) => (
-  <div className="lg:grid lg:grid-cols-[minmax(0,34rem)_minmax(320px,1fr)] lg:gap-16 lg:items-center">
-    <div>{children}</div>
-    <div className="hidden lg:block w-full max-w-[460px] justify-self-center">
-      <HeroDiagram />
+const cardTitleClass =
+  "text-[22px] leading-[28px] font-normal tracking-[-0.02em] text-[var(--bp-text-primary)]";
+
+const cardTextClass = "text-[15px] leading-[22px] mt-2 text-[var(--bp-text-secondary)]";
+
+// Hero: the page title and intro in the open space left of the glass-house
+// illustration, which sets the grid
+export const HeroIntro = ({ children }) => {
+  const { metadata } = useDoc();
+  return (
+    <div className="home-hero lg:grid lg:grid-cols-[minmax(0,34rem)_minmax(320px,1fr)] lg:gap-12 lg:items-center">
+      <div>
+        <h1 className="home-hero__title">{metadata.title}</h1>
+        {children}
+      </div>
+      <img
+        className="home-hero__illustration hidden lg:block"
+        src="/img/brand/glass-house.png"
+        width="1120"
+        height="900"
+        alt=""
+      />
     </div>
-  </div>
-);
+  );
+};
 
 export const HomePage = () => {
   const { sections, agentsCard } = cards;
@@ -51,7 +68,7 @@ export const HomePage = () => {
         href={agentsCard.href}
         className="block no-underline text-[var(--docsearch-text-color)]"
       >
-        <div className="my-16 p-8 rounded-xl bg-[var(--ifm-card-background-color)] border border-[var(--ifm-border-color)] hover:scale-[1.01] hover:shadow-md transition-all duration-300 ease-in-out cursor-pointer">
+        <div className="my-16 p-8 rounded-[var(--bp-radius-control)] bg-[var(--docs-card)] border border-solid border-[var(--bp-line-rule)] hover:border-[var(--bp-text-primary)] transition-colors duration-200 cursor-pointer">
           <div className="text-[var(--docsearch-text-color)]">
             <div className="flex flex-row gap-4">
               <img
@@ -60,9 +77,9 @@ export const HomePage = () => {
                 alt={agentsCard.title}
                 style={{ transform: "rotate(35deg)" }}
               />
-              <h3 className="text-xl font-bold mb-2">{agentsCard.title}</h3>
+              <h3 className={`${cardTitleClass} mb-2`}>{agentsCard.title}</h3>
             </div>
-            <p>{agentsCard.description}</p>
+            <p className="text-[15px] leading-[22px] text-[var(--bp-text-secondary)]">{agentsCard.description}</p>
           </div>
           <span>{agentsCard.cta}</span>
         </div>
@@ -75,10 +92,10 @@ export const HomePage = () => {
               const Icon = icons[card.icon];
               return (
                 <a key={card.href} href={card.href} className={cardClass}>
-                  <Icon className="h-5 w-5 mr-4 mt-0.5 shrink-0" />
+                  <Icon className="h-5 w-5 mr-4 mt-1 shrink-0 text-[var(--bp-text-primary)]" />
                   <div className="text-[var(--docsearch-text-color)]">
-                    <div className="font-semibold">{card.title}</div>
-                    <div className="text-sm mt-1">{card.description}</div>
+                    <div className={cardTitleClass}>{card.title}</div>
+                    <div className={cardTextClass}>{card.description}</div>
                   </div>
                 </a>
               );
