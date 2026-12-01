@@ -16,6 +16,16 @@ export default {
       items: [
         {
           type: "category",
+          label: "Organize code",
+          items: [
+            "how-to/organize-code/how-to-structure-a-bauplan-repository",
+            "how-to/organize-code/how-to-structure-a-bauplan-project",
+            "how-to/organize-code/how-to-share-code-across-projects",
+            "how-to/organize-code/how-to-organize-sql-files",
+          ],
+        },
+        {
+          type: "category",
           label: "Ingest from a source",
           items: [
             {
