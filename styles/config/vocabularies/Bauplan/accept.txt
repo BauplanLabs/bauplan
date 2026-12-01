@@ -33,6 +33,7 @@ EMR Serverless
 env
 exactly-once
 FHV
+Firehose
 Fivetran
 GCP
 GCS
@@ -53,6 +54,7 @@ KMS
 lakehouse
 lakehouses
 Lambda
+lookback
 marimo
 markitdown
 Matplotlib

@@ -97,6 +97,16 @@ export default {
             "how-to/operate/how-to-migrate-tables",
           ],
         },
+        {
+          type: "category",
+          label: "Performance",
+          items: [
+            "how-to/performance/how-to-speed-up-reads",
+            "how-to/performance/how-to-choose-what-to-materialize",
+            "how-to/performance/how-to-run-incremental-workloads",
+            "how-to/performance/how-to-run-jobs-concurrently",
+          ],
+        },
       ],
     },
     {
