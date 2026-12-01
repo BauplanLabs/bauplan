@@ -255,7 +255,7 @@ function stripJsxComponents(content) {
 
   content = content.replace(/<[a-zA-Z][a-zA-Z]*\s*[^>]*\/>/g, '');
 
-  content = content.replace(/<(Note|Tip|Warning|Info|Callout)[^>]*>([\s\S]*?)<\/\1>/gi, (_match, _tag, inner) => {
+  content = content.replace(/<(Note|Tip|Warning|Danger|Info|Callout)[^>]*>([\s\S]*?)<\/\1>/gi, (_match, _tag, inner) => {
     return inner.trim().split('\n').map(l => `> ${l}`).join('\n') + '\n';
   });
 
