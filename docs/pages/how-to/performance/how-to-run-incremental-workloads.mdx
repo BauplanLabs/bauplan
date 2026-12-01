@@ -19,7 +19,7 @@ A lookback window of a few partitions catches most late arrivals. How far to loo
 
 ## Overwrite the window instead of appending it
 
-Prefer `OVERWRITE_PARTITIONS` to `APPEND`, and do not use `APPEND` when the windows of consecutive runs overlap. A reliable system must guarantee that processing a partition again does not duplicate its rows. `APPEND` cannot guarantee it, since it adds the rows of every run whether or not they are already in the table. `OVERWRITE_PARTITIONS` adds the new rows like `APPEND` does, but it first deletes the rows of the window. Each run then writes them again with the late arrivals included and a rerun over the same window duplicates nothing. See [how to overwrite partitions](/how-to/shape-pipeline-outputs/how-to-overwrite-partitions) for how the strategy works.
+Prefer `OVERWRITE_PARTITIONS` to `APPEND`, and do not use `APPEND` when the windows of consecutive runs overlap. A reliable system must guarantee that processing a partition again does not duplicate its rows. `APPEND` cannot guarantee it, since it adds the rows of every run whether or not they are already in the table. `OVERWRITE_PARTITIONS` adds the new rows like `APPEND` does, but it first deletes the rows of the window. Each run then writes them again with the late arrivals included and a rerun over the same window duplicates nothing. See [overwrite a window of partitions](/how-to/build-pipelines/how-to-materialize-pipeline-outputs#overwrite-a-window-of-partitions) for how the strategy works.
 
 ## Read by arrival time and keep by creation time
 
@@ -129,6 +129,6 @@ The 9 AM run is the last one that overwrites the 7 AM hour of the table. From th
 
 ## Related
 
-- [How to overwrite partitions](/how-to/shape-pipeline-outputs/how-to-overwrite-partitions)
+- [How to materialize pipeline outputs](/how-to/build-pipelines/how-to-materialize-pipeline-outputs)
 - [How to backfill a table](/how-to/operate/how-to-backfill-a-table)
 - [How to parametrize a pipeline](/how-to/build-pipelines/how-to-parametrize-a-pipeline)

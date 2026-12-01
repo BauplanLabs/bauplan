@@ -117,7 +117,7 @@ If you need to read older days after the dumps expire, or to [partition](/concep
 
 If any table fails, nothing is merged and `main` keeps the previous day's data. Do not fall back to another source for the missing table. The `finally` block deletes the branch whether the run succeeds or fails. To keep failed branches for debugging, drop the `finally` and delete them later, as in [how to clean up branches](/how-to/publish/how-to-clean-up-branches).
 
-The branch name carries a timestamp and is created with `if_not_exists=False`, which fails if two runs pick the same branch. To schedule this step, see [how to deploy a pipeline](/how-to/deploy/how-to-deploy-a-pipeline).
+The branch name carries a timestamp and is created with `if_not_exists=False`, which fails if two runs pick the same branch. To schedule this step, see [the orchestrator integrations](/integrations/orchestrators/).
 
 ## Related
 

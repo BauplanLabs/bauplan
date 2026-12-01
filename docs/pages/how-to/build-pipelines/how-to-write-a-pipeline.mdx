@@ -43,7 +43,7 @@ FROM raw.orders
 WHERE amount > 0
 ```
 
-SQL models run on DataFusion and follow the DataFusion SQL dialect. The `NONE` materialization strategy computes the output and passes it to the models that read it, without writing to object storage; see [pick a strategy for each model](/how-to/shape-pipeline-outputs/how-to-materialize-pipeline-outputs#pick-a-strategy-for-each-model). To use run parameters such as `$start_date` in the query, see how to [use them in filters and as arguments](/how-to/build-pipelines/how-to-parametrize-a-pipeline#use-them-in-filters-and-as-arguments).
+SQL models run on DataFusion and follow the DataFusion SQL dialect. The `NONE` [materialization strategy](/concepts/pipelines#materialization-strategies) computes the output and passes it to the models that read it, without writing to object storage; see [pick a strategy for each model](/how-to/build-pipelines/how-to-materialize-pipeline-outputs#pick-a-strategy-for-each-model). To use run parameters such as `$start_date` in the query, see how to [use them in filters and as arguments](/how-to/build-pipelines/how-to-parametrize-a-pipeline#use-them-in-filters-and-as-arguments).
 
 In the query, select only the columns and rows the model needs; see [how to speed up reads](/how-to/performance/how-to-speed-up-reads).
 
@@ -86,9 +86,9 @@ class CustomerRevenue(bauplan.TableSchema):
 @bauplan.python("3.13", pip={"polars": "1.40.0"})
 ```
 
-`@bauplan.model` sets the table the model writes and how it's written; see [pick a strategy for each model](/how-to/shape-pipeline-outputs/how-to-materialize-pipeline-outputs#pick-a-strategy-for-each-model).
+[`@bauplan.model`](/reference/bauplan-sdk-types#bauplan-sdk-types-model-function) sets the table the model writes and how it's written; see [pick a strategy for each model](/how-to/build-pipelines/how-to-materialize-pipeline-outputs#pick-a-strategy-for-each-model).
 
-If the model writes a large table, set `partitioned_by`. Every write reconciles the table's partitioning with the one the model declares. How to choose the partition column is in [choose the partition column](/how-to/shape-pipeline-outputs/how-to-partition-tables-in-a-pipeline#choose-the-partition-column), and the header a SQL model uses in [set partitioned_by on the model](/how-to/shape-pipeline-outputs/how-to-partition-tables-in-a-pipeline#set-partitioned_by-on-the-model). To reprocess a window of a partitioned table without rewriting the rest, use `OVERWRITE_PARTITIONS` and filter on declared partition columns only; see [how to overwrite partitions](/how-to/shape-pipeline-outputs/how-to-overwrite-partitions), and [stage the new files and overwrite the window](/how-to/ingest-from-a-source/from-an-api#stage-the-new-files-and-overwrite-the-window) in the API ingestion guide for an example.
+If the model writes a large table, set `partitioned_by`. Every write reconciles the table's [partitioning](/concepts/tables#file-layout-and-partitioning) with the one the model declares. How to choose the partition column is in [choose the partition column](/how-to/build-pipelines/how-to-partition-tables-in-a-pipeline#choose-the-partition-column), and the header a SQL model uses in [set partitioned_by on the model](/how-to/build-pipelines/how-to-partition-tables-in-a-pipeline#set-partitioned_by-on-the-model). To reprocess a window of a partitioned table without rewriting the rest, use `OVERWRITE_PARTITIONS` and filter on declared partition columns only; see [overwrite a window of partitions](/how-to/build-pipelines/how-to-materialize-pipeline-outputs#overwrite-a-window-of-partitions), and [stage the new files and overwrite the window](/how-to/ingest-from-a-source/how-to-ingest-from-an-api#stage-the-new-files-and-overwrite-the-window) in the API ingestion guide for an example.
 
 In [`@bauplan.python`](/reference/bauplan-sdk-types#bauplan-sdk-types-python-function), declare the Python version and each and every package the function imports, with an exact version. Bauplan builds a separate environment for each model. Models in one pipeline can use different Python and package versions; see [execution model](/concepts/pipelines#execution-model).
 
@@ -235,12 +235,12 @@ bauplan run
 bauplan table get <namespace>.<table>
 ```
 
-`bauplan table get` shows the columns, their types and nullability, and the documentation written from your schemas. To publish the table, merge the branch; see [how to deploy a pipeline](/how-to/deploy/how-to-deploy-a-pipeline) for running pipelines on a schedule.
+[`bauplan table get`](/reference/cli#bauplan-table-get) shows the columns, their types and nullability, and the documentation written from your schemas. To publish the table, [merge the branch](/concepts/catalog-and-branches#merges); see [the orchestrator integrations](/integrations/orchestrators/) for running pipelines on a schedule.
 
 ## Related
 
 - [How to set up a project](/how-to/build-pipelines/how-to-set-up-a-project)
-- [How to structure a pipeline](/how-to/shape-pipeline-outputs/how-to-structure-a-pipeline)
+- [How to structure a pipeline](/how-to/build-pipelines/how-to-structure-a-pipeline)
 - [How to add expectations to a pipeline](/how-to/build-pipelines/how-to-add-expectations-to-a-pipeline)
 - [How to run incremental workloads](/how-to/performance/how-to-run-incremental-workloads)
 - [Pipelines and expectations](/concepts/pipelines)

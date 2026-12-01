@@ -12,13 +12,13 @@ Let the DAG parallelize the work inside a run, submit independent jobs from a th
 
 ## Let the DAG run independent models in parallel
 
-Start from a properly structured DAG, as described in [how to structure a pipeline](/how-to/shape-pipeline-outputs/how-to-structure-a-pipeline). Bauplan knows the dependencies between the models and already parallelizes them within the same job when feasible.
+Start from a properly structured DAG, as described in [how to structure a pipeline](/how-to/build-pipelines/how-to-structure-a-pipeline). Bauplan knows the dependencies between the models and already parallelizes them within the same job when feasible.
 
 Do not split those steps into separate jobs as that increases the complexity of scheduling them and adds fixed costs such as submitting, planning, and reading the inputs of every job.
 
 ## Run independent jobs from a bounded pool
 
-To run independent pipelines at the same time, submit them from a thread pool whose size is the maximum number of jobs you want running at once. Each worker submits one run detached and waits for it with the `wait_for_job` function of [how to run jobs detached and poll them](/how-to/deploy/how-to-run-jobs-detached-and-poll-them).
+To run independent pipelines at the same time, submit them from a thread pool whose size is the maximum number of jobs you want running at once. Each worker submits one run detached and waits for it with `wait_for_job`, a helper that polls [`Client.get_job`](/reference/bauplan#bauplan-client-get_job) until the job finishes.
 
 ```python type:ignore
 from concurrent.futures import ThreadPoolExecutor
@@ -91,4 +91,3 @@ The same holds for scheduled pipelines. You can start them all at the same time,
 
 - [Pipelines](/concepts/pipelines)
 - [Catalog and branches](/concepts/catalog-and-branches)
-- [How to run jobs detached and poll them](/how-to/deploy/how-to-run-jobs-detached-and-poll-them)

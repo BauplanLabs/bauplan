@@ -83,12 +83,12 @@ upper(country) = 'IT'              -- reads every file, then filters
 payload['country'] = 'IT'          -- reads every file, then filters
 ```
 
-If you often filter on a nested field, store it as a top-level column when you ingest the data, as in [how to extract nested fields at import time](/how-to/import-and-lay-out-tables/how-to-extract-nested-fields-at-import-time).
+If you often filter on a nested field, store it as a top-level column when you ingest the data, as in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/how-to-transform-data-at-import-time#extract-only-the-nested-fields-you-need).
 
-Filters on partition columns are the most effective, because they exclude whole partitions. On other columns, a filter skips files only if the values are grouped by file, for instance when the data is sorted on that column. See [how to partition tables in a pipeline](/how-to/shape-pipeline-outputs/how-to-partition-tables-in-a-pipeline).
+Filters on partition columns are the most effective, because they exclude whole partitions. On other columns, a filter skips files only if the values are grouped by file, for instance when the data is sorted on that column. See [how to partition tables in a pipeline](/how-to/build-pipelines/how-to-partition-tables-in-a-pipeline).
 
 ## Related
 
 - [How to query tables](/how-to/consume/how-to-query-tables)
-- [How to partition tables in a pipeline](/how-to/shape-pipeline-outputs/how-to-partition-tables-in-a-pipeline)
+- [How to partition tables in a pipeline](/how-to/build-pipelines/how-to-partition-tables-in-a-pipeline)
 - [File layout and partitioning](/concepts/tables#file-layout-and-partitioning)
