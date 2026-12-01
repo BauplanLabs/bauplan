@@ -82,6 +82,7 @@ Rosenthal
 runtime
 S3
 sandboxed
+schema's
 SDK
 siloed
 SIMD
