@@ -56,6 +56,10 @@ export default {
           type: "category",
           label: "Build pipelines",
           items: [
+            "how-to/build-pipelines/how-to-set-up-a-project",
+            "how-to/build-pipelines/how-to-write-a-pipeline",
+            "how-to/build-pipelines/how-to-add-expectations-to-a-pipeline",
+            "how-to/build-pipelines/how-to-parametrize-a-pipeline",
             "how-to/build-pipelines/how-to-structure-a-pipeline",
             "how-to/build-pipelines/how-to-materialize-pipeline-outputs",
             "how-to/build-pipelines/how-to-partition-tables-in-a-pipeline",
