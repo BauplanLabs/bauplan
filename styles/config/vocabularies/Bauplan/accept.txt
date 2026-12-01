@@ -103,6 +103,7 @@ traceback
 transactionality
 Trino
 TSO
+Typer
 [Uu]npartitioned
 unnest
 UTC

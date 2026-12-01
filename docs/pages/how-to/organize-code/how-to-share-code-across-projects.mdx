@@ -1,0 +1,42 @@
+---
+title: "How to share code across projects"
+description: "Code that runs inside models must live in the project directory or come from a package."
+---
+
+As the number of projects grows, some code ends up being needed in more than one of them, such as cleaning functions, column mappings or small helpers. In ordinary Python, you would put it in a shared package in the repository and import it everywhere. Bauplan models, however, run in containers that receive only the top-level files of their project directory, making a shared package elsewhere in the repository unavailable to them.
+
+The simplest option is to copy the shared module into each project that uses it, as a top-level file. When many projects use the same code and it can be made public, publish it as a package instead, and declare it on the models that use it.
+
+## Copy shared modules into each project
+
+Put the shared module at the top level of each project directory, next to the models, and import it inside the model function.
+
+```tree
+my_pipeline/
+  bauplan_project.yaml
+  models.py
+  utils.py        # shared helpers
+```
+
+Don't import shared helpers from a subfolder of the project or from anywhere else in the repository. By default, a run only includes top-level files in the project folder. 
+See [how to organize SQL files](/how-to/organize-code/how-to-organize-sql-files) for SQL files in subfolders. 
+
+## Publish code that many projects use as a package
+
+When the same code is used by many projects and it can be made public, publish it as a package on a public index, and declare it on the models that use it, like any other dependency.
+
+```python type:ignore
+@bauplan.python("3.13", pip={"shared-utils": "1.2.0"})
+```
+
+:::warning
+
+Models install their packages from the public Python Package Index, and there is no setting that points them at a private registry (yet). Code that cannot be published needs to be copied into each project.
+
+:::
+
+## Related
+
+- [How to structure a Bauplan repository](/how-to/organize-code/how-to-structure-a-bauplan-repository)
+- [How to organize SQL files](/how-to/organize-code/how-to-organize-sql-files)
+- [Pipelines and expectations](/concepts/pipelines)
