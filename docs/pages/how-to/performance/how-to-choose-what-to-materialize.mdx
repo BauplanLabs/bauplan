@@ -3,7 +3,7 @@ title: "How to choose what to materialize"
 description: "Materialize only the models that something reads from the lakehouse, prefer incremental strategies to REPLACE, and merge projects that hand over whole tables."
 ---
 
-Since every materialized model adds a write and a commit to each run, two pitfalls often account for most of a run's cost in large DAGs: materializing tables that no consumer reads, and using the `REPLACE` materialization strategy (which rewrites the whole table each time) on tables where only a small part changes. For how each strategy works, see [how to materialize pipeline outputs](/how-to/shape-pipeline-outputs/how-to-materialize-pipeline-outputs).
+Since every materialized model adds a write and a commit to each run, two pitfalls often account for most of a run's cost in large DAGs: materializing tables that no consumer reads, and using the `REPLACE` [materialization strategy](/concepts/pipelines#materialization-strategies) (which rewrites the whole table each time) on tables where only a small part changes. For how each strategy works, see [how to materialize pipeline outputs](/how-to/build-pipelines/how-to-materialize-pipeline-outputs).
 
 Materialize only the models that something outside the pipeline reads, leave every other model as `NONE`, and write large outputs incrementally rather than rebuilding them.
 
@@ -22,9 +22,9 @@ Do not materialize every model of the pipeline!
 
 ## Leave everything else as NONE
 
-In all other cases, leave the model with `materialization_strategy="NONE"`, the default. A model that is not materialized costs no write to object storage and no commit, because its output is handed to the models that read it within the same run. Splitting a pipeline into many such models costs nothing in I/O; see [how to structure a pipeline](/how-to/shape-pipeline-outputs/how-to-structure-a-pipeline).
+In all other cases, leave the model with `materialization_strategy="NONE"`, the default. A model that is not materialized costs no write to object storage and no commit, because its output is handed to the models that read it within the same run. Splitting a pipeline into many such models costs nothing in I/O; see [how to structure a pipeline](/how-to/build-pipelines/how-to-structure-a-pipeline).
 
 ## Related
 
-- [How to materialize pipeline outputs](/how-to/shape-pipeline-outputs/how-to-materialize-pipeline-outputs)
+- [How to materialize pipeline outputs](/how-to/build-pipelines/how-to-materialize-pipeline-outputs)
 - [Pipelines](/concepts/pipelines)

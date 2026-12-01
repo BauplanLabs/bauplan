@@ -27,7 +27,7 @@ Pick the strategy from what the table must contain after a run:
 
 **Don't use `APPEND` for a step that can run twice over the same data.** A retried or backfilled run stores the same rows again. Use `REPLACE` or `OVERWRITE_PARTITIONS`, which a rerun doesn't duplicate.
 
-**Don't use `REPLACE` for a large table that changes in one window.** If each run changes only recent data, partition the table and use `OVERWRITE_PARTITIONS`. Tables rebuilt with `REPLACE` also break refreshes in some engines that read them; see [Serve other engines](/how-to/consume/how-to-query-tables#serve-other-engines).
+**Don't use `REPLACE` for a large table that changes in one window.** If each run changes only recent data, [partition](/concepts/tables#file-layout-and-partitioning) the table and use `OVERWRITE_PARTITIONS`. Tables rebuilt with `REPLACE` also break refreshes in some engines that read them; see [how to read Bauplan tables from other engines](/how-to/consume/how-to-read-bauplan-tables-from-other-engines).
 
 ## Set the strategy on the model
 
@@ -79,7 +79,7 @@ FROM sales.orders
 GROUP BY customer_id
 ```
 
-The output schema is a Python class; see [write a SQL model](/how-to/build-pipelines/how-to-write-a-pipeline#write-a-sql-model).
+The output schema is a Python class; see [write a SQL model](/how-to/build-pipelines/how-to-write-a-pipeline#if-the-model-is-sql).
 
 ```python title="models.py"
 import bauplan

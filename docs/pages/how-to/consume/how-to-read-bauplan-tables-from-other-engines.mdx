@@ -53,12 +53,12 @@ print(table.metadata_location)
 
 Each merge into `main` writes a new metadata file, and a table registered this way stays at the snapshot it was registered from. Register it again after every merge, for instance as the last step of the job that merges.
 
-A model with the `REPLACE` materialization strategy drops the table and creates a new one on every run. An engine that refreshes a table it already registered could reject the new metadata file as belonging to a different table. Register the table again after each run instead of refreshing it, or write it with a different strategy. The strategies are compared in [how to materialize pipeline outputs](/how-to/shape-pipeline-outputs/how-to-materialize-pipeline-outputs). Engines connected at the catalog level look up the table by name, and see the new table without any extra step.
+A model with the `REPLACE` [materialization strategy](/concepts/pipelines#materialization-strategies) drops the table and creates a new one on every run. An engine that refreshes a table it already registered could reject the new metadata file as belonging to a different table. Register the table again after each run instead of refreshing it, or write it with a different strategy. The strategies are compared in [how to materialize pipeline outputs](/how-to/build-pipelines/how-to-materialize-pipeline-outputs). Engines connected at the catalog level look up the table by name, and see the new table without any extra step.
 
 ## Related
 
 - [How to query tables](/how-to/consume/how-to-query-tables)
-- [How to materialize pipeline outputs](/how-to/shape-pipeline-outputs/how-to-materialize-pipeline-outputs)
+- [How to materialize pipeline outputs](/how-to/build-pipelines/how-to-materialize-pipeline-outputs)
 - [Tables and namespaces](/concepts/tables)
 - [Warehouses and Lakehouses](/integrations/warehouses-lakehouses)
 - [Snowflake (Inbound)](/integrations/warehouses-lakehouses/snowflake-inbound)

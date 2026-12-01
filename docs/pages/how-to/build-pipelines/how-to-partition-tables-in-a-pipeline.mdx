@@ -14,7 +14,7 @@ This guide walks you through setting a partition on a Model created in a pipelin
 
 Partition on the column that consumers filter on, usually a date or a timestamp. For a timestamp, you can add a transform: `year`, `month`, `day` or `hour` to reduce the granularity of the partition. Other column types can be useful partition keys if they contain few values.
 
-**Don't partition on a column with many values.** Every run writes at least one file per partition value it touches, so the number of partition values multiplies the number of files. Partitioning on a user or session ID turns each run into thousands of small files. Every read of the table gets slower; see [File layout and partitioning](/concepts/tables#file-layout-and-partitioning) for why, and [How to avoid small files](/how-to/import-and-lay-out-tables/how-to-avoid-small-files).
+**Don't partition on a column with many values.** Every run writes at least one file per partition value it touches, so the number of partition values multiplies the number of files. Partitioning on a user or session ID turns each run into thousands of small files. Every read of the table gets slower; see [File layout and partitioning](/concepts/tables#file-layout-and-partitioning) for why, and [write shards of 256 MiB to 1 GiB](/how-to/import-and-lay-out-tables/how-to-lay-out-data-on-object-storage#write-shards-of-256-mib-to-1-gib).
 
 **Prefer day or month to hour.** Use `hour()` only when each hour holds a lot of data. For data that arrives a few rows at a time, hourly partitions produce many small files for the same reason.
 
@@ -86,7 +86,7 @@ FROM sales.orders
 GROUP BY order_date, country
 ```
 
-The output schema is a Python class; see [write a SQL model](/how-to/build-pipelines/how-to-write-a-pipeline#write-a-sql-model).
+The output schema is a Python class; see [write a SQL model](/how-to/build-pipelines/how-to-write-a-pipeline#if-the-model-is-sql).
 
 ```python title="models.py"
 import bauplan
