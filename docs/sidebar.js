@@ -16,6 +16,22 @@ export default {
       items: [
         {
           type: "category",
+          label: "Ingest from a source",
+          items: [
+            {
+              type: "doc",
+              id: "how-to/ingest-from-a-source/index",
+              label: "Overview",
+            },
+            "how-to/ingest-from-a-source/how-to-ingest-cdc-files",
+            "how-to/ingest-from-a-source/how-to-stream-cdc-into-bauplan",
+            "how-to/ingest-from-a-source/how-to-ingest-scheduled-database-dumps",
+            "how-to/ingest-from-a-source/how-to-ingest-from-an-api",
+            "how-to/ingest-from-a-source/how-to-register-existing-iceberg-tables",
+          ],
+        },
+        {
+          type: "category",
           label: "Import and lay out tables",
           items: [
             "how-to/import-and-lay-out-tables/how-to-organize-the-lakehouse",
