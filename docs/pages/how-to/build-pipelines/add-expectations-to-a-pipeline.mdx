@@ -12,13 +12,13 @@ Check data at the points where a wrong value would spread:
 - **Inputs from outside:** check data from vendors, partner teams or APIs before anything is built on it.
 - **Model outputs:** check that a transformation produces the result you expect before you put it in production.
 
-**Check what the schema can't.** The output schema of a model already checks each column's type and whether it can be null. An expectation checks values and relations between columns, such as a timestamp that must come after another one. A type can't express rules like these.
+**Check what the schema can't.** The output schema of a model already checks each column's type and whether it can be null. An expectation checks values and relations between columns, such as a timestamp that must come after another one.
 
 ## Write the expectation
 
 An expectation is a Python function decorated with [`@bauplan.expectation()`](/reference/bauplan-sdk-types#bauplan-sdk-types-expectation-function) and [`@bauplan.python`](/reference/bauplan-sdk-types#bauplan-sdk-types-python-function) that reads a model or a table and returns `True` if the data is acceptable or `False` if it is not. You can keep expectations in their own top-level file, such as `expectations.py`, but it isn't mandatory.
 
-As a rule of thumb, remember to read only the columns you check. Give the input a `projection_schema` with the checked columns, so the expectation doesn't load the whole table.
+Read only the columns you check. Give the input a `projection_schema` with the checked columns, so the expectation doesn't load the whole table.
 
 Bauplan's standard expectations cover nulls, accepted values, uniqueness, column means and derived columns; for the full list, see the [standard expectations reference](/reference/bauplan-standard-expectations). Use one of the standard expectations when one fits and no custom logic is needed:
 

@@ -94,9 +94,9 @@ The interval size is a trade-off. Larger intervals mean fewer runs and fewer com
 
 ## Stay out of the way of the scheduled runs
 
-A scheduled run typically creates its branch from `main`, writes the table and merges it back. If the backfill merges into `main` between the moment the scheduled run branches and the moment it merges, both have changed the same table, and the merge that lands second is rejected; see [how to handle merge conflicts](/how-to/publish/handle-merge-conflicts). The scheduled run then fails because of the backfill, not because of anything in its own data or code.
+A scheduled run typically creates its branch from `main`, writes the table and merges it back. If the backfill merges into `main` between the moment the scheduled run branches and the moment it merges, both have changed the same table, and the merge that lands second is rejected; see [how to handle merge conflicts](/how-to/publish/handle-merge-conflicts). The scheduled run then fails even though its own data and code are fine.
 
-Scheduled runs merge at predictable times, since they follow the schedule. Wait until that part of the hour is over before creating a branch and before merging:
+Scheduled runs merge at predictable times. Wait until that part of the hour is over before creating a branch and before merging:
 
 ```python
 import time

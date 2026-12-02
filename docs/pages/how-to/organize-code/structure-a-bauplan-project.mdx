@@ -22,7 +22,7 @@ pipelines/
 
 ## Keep models that read each other in one project
 
-When a model reads the output of another, keep both in the same project, and do not split them into separate projects.
+When a model reads the output of another, keep both in the same project.
 
 Models in the same project form one unit, both in the code and at execution time. When Bauplan runs a project, it materializes all the output tables on the target branch in one [atomic](/concepts/catalog-and-branches#transactional-branches) transaction, so either every table is written or, if anything fails, none is. Within the run, Bauplan executes independent models in parallel, and models can pass intermediate tables to each other without materializing them. Across projects this is not possible. The upstream project has to write the table and the downstream project has to read it back, which adds a write and a read for every table passed.
 

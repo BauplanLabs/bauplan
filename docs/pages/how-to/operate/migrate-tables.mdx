@@ -83,7 +83,7 @@ class OrdersMigrated(TableSchema):
 
 ## Write the two pipelines
 
-The first project, "migrate," reads `orders` and applies the change, writing the end results to a new, temporary table named `orders_migrated`. Since we will need to delete the original `orders` table between the run of the "migrate" and "copy_back" projects, it is important that this temporary table is materialized.
+The first project, "migrate," reads `orders` and applies the change, writing the end results to a new, temporary table named `orders_migrated`. Materialize this temporary table, because the original `orders` table is deleted between the runs of the "migrate" and "copy_back" projects.
 
 For the "migrate" project, `models.py` holds the schema class above, followed by the model:
 
