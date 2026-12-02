@@ -16,11 +16,11 @@ Check data at the points where a wrong value would spread:
 
 ## Write the expectation
 
-An expectation is a Python function decorated with [`@bauplan.expectation()`](/reference/bauplan-sdk-types#bauplan-sdk-types-expectation-function) and [`@bauplan.python`](/reference/bauplan-sdk-types#bauplan-sdk-types-python-function) that reads a model or a table and returns `True` if the data is acceptable or `False` if it is not. You can keep expectations in their own top-level file, such as `expectations.py` but it isn't mandatory.
+An expectation is a Python function decorated with [`@bauplan.expectation()`](/reference/bauplan-sdk-types#bauplan-sdk-types-expectation-function) and [`@bauplan.python`](/reference/bauplan-sdk-types#bauplan-sdk-types-python-function) that reads a model or a table and returns `True` if the data is acceptable or `False` if it is not. You can keep expectations in their own top-level file, such as `expectations.py`, but it isn't mandatory.
 
-As a rule of the thumb, remember to read only the columns you check. Give the input a `projection_schema` with the checked columns, so the expectation doesn't load the whole table.
+As a rule of thumb, remember to read only the columns you check. Give the input a `projection_schema` with the checked columns, so the expectation doesn't load the whole table.
 
-Bauplan provides a set of standard expectations that cover the most common use cases. Bauplan's standard expectations cover nulls, accepted values, uniqueness, column means and derived columns; for the full list, see the [standard expectations reference](/reference/bauplan-standard-expectations). Use one of the standard expectations when one fits and no custom logic is needed:
+Bauplan's standard expectations cover nulls, accepted values, uniqueness, column means and derived columns; for the full list, see the [standard expectations reference](/reference/bauplan-standard-expectations). Use one of the standard expectations when one fits and no custom logic is needed:
 
 ```python
 from typing import Annotated

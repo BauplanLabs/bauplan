@@ -10,7 +10,7 @@ Choose, for each model of a pipeline, whether its output is written to the lakeh
 
 ## Pick a strategy for each model
 
-To decide which models to materialize and how to keep the writes small, see [How to choose what to materialize](/how-to/performance/choose-what-to-materialize).
+To decide which models to materialize and how to keep the writes small, see [how to choose what to materialize](/how-to/performance/choose-what-to-materialize).
 
 Pick the strategy from what the table must contain after a run:
 
@@ -101,7 +101,7 @@ Use `OVERWRITE_PARTITIONS` when each run recomputes a known window of a table, s
 
 ### Partition the table on the window column
 
-`OVERWRITE_PARTITIONS` needs a partitioned table. Partition it on the column that defines the window you rewrite, usually a date; see [How to partition tables in a pipeline](/how-to/build-pipelines/partition-tables-in-a-pipeline).
+`OVERWRITE_PARTITIONS` needs a partitioned table. Partition it on the column that defines the window you rewrite, usually a date; see [how to partition tables in a pipeline](/how-to/build-pipelines/partition-tables-in-a-pipeline).
 
 ### Set the filter, and read the same window
 
@@ -165,13 +165,13 @@ def daily_active_users(
 
 ### Pass the window as run parameters
 
-Pass `start_date` and `end_date` from the orchestrator on each run; see [How to parametrize a pipeline](/how-to/build-pipelines/parametrize-a-pipeline).
+Pass `start_date` and `end_date` from the orchestrator on each run; see [how to parametrize a pipeline](/how-to/build-pipelines/parametrize-a-pipeline).
 
-If data arrives late, make the windows overlap so that each run also rewrites the last few days; see [How to run incremental workloads](/how-to/performance/run-incremental-workloads).
+If data arrives late, make the windows overlap so that each run also rewrites the last few days; see [how to run incremental workloads](/how-to/performance/run-incremental-workloads).
 
 ## Run the pipeline on a branch
 
-Run the pipeline on a development branch, check the materialized tables there, then merge the branch into `main`; see [How to Write-Audit-Publish](/how-to/publish/write-audit-publish). Every strategy writes on the branch of the run. A dry run materializes nothing, whatever the strategy.
+Run the pipeline on a development branch, check the materialized tables there, then merge the branch into `main`; see [how to write, audit and publish](/how-to/publish/write-audit-publish). Every strategy writes on the branch of the run. A dry run materializes nothing, whatever the strategy.
 
 ## Related
 

@@ -35,7 +35,7 @@ gitGraph
   merge user_b id: "B rejected" type: REVERSE
 ```
 
-The same happens whenever two branches change the same table, for instance two runs of a job started in parallel. You avoid it by keeping branches short-lived, created just before the write, merged as soon as the audit passes, and by giving each table a single writer. Let only scheduled jobs write to `main`, so there is one serialized path into it (see [how to bring data to production](/how-to/publish/bring-data-to-production)), and run the jobs that write the same table one after another, not in parallel. To import many files into one table, use a single import over a pattern (such as [`client.import_data("my_table", "s3://my_bucket/my_files/*.parquet")`](/reference/bauplan#bauplan-client-import_data), for example), not one import per file.
+The same happens whenever two branches change the same table, for instance two runs of a job started in parallel. You avoid it by keeping branches short-lived, created just before the write, merged as soon as the audit passes, and by giving each table a single writer. Let only scheduled jobs write to `main`, so there is one serialized path into it (see [how to bring data to production](/how-to/publish/bring-data-to-production)), and run the jobs that write the same table one after another, not in parallel. To import many files into one table, use a single import over a pattern (such as [`client.import_data("my_table", "s3://my-bucket/my_files/*.parquet")`](/reference/bauplan#bauplan-client-import_data), for example), not one import per file.
 
 When a merge is rejected, do not try to fix the branch. Its tables were computed from a state of `main` that no longer exists, so delete it, create it again from the current `main`, rerun the job, and merge:
 

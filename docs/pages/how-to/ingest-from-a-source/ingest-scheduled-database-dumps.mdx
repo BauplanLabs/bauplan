@@ -88,7 +88,7 @@ import bauplan
 client = bauplan.Client()
 # manifest: the parsed JSON file written by export.py for this run
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-branch = f"{client.info().user.username}.ingestion-app_db-prod-{stamp}"
+branch = f"{client.info().user.username}.app_db-ingestion-prod-{stamp}"
 client.create_branch(branch=branch, from_ref="main", if_not_exists=False)
 client.create_namespace(namespace="app_db", branch=branch, if_not_exists=True)
 
