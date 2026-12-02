@@ -4,7 +4,8 @@ sidebar_label: Overview
 description: "Turn files on object storage into Bauplan tables: pick an ingestion primitive, create a table once, and import new files on every run."
 ---
 
-import { ConceptCards } from '@site/src/theme/components/ConceptCards';
+import DocCardList from "@theme/DocCardList";
+import { FileDiff, Activity, DatabaseBackup, Webhook, Layers } from "lucide-react";
 
 Bauplan ingests files that are already on object storage, in a bucket it can read, and turns them into tables. Getting the data there from where it lives (a database, an API, another system) is up to you. The pages in this section show common ways to do it.
 
@@ -80,15 +81,47 @@ An import only appends. To replace the contents of a table:
 
 ## Guides by source
 
-<ConceptCards
+<div className="integrations-grid">
+<DocCardList
   items={[
-    { href: "/how-to/ingest-from-a-source/ingest-cdc-files", title: "CDC files", description: "Import CDC logs and deduplicate them yourself." },
-    { href: "/how-to/ingest-from-a-source/stream-cdc-into-bauplan", title: "CDC into Bauplan", description: "Let a CDC provider write deduplicated tables directly." },
-    { href: "/how-to/ingest-from-a-source/ingest-scheduled-database-dumps", title: "Scheduled database dumps", description: "Cheap nightly dumps from a replica, in batches." },
-    { href: "/how-to/ingest-from-a-source/ingest-from-an-api", title: "An API", description: "Pull from third-party APIs and land Parquet on object storage." },
-    { href: "/how-to/ingest-from-a-source/register-existing-iceberg-tables", title: "Existing Iceberg tables", description: "Register Iceberg tables created by other systems." },
+    {
+      type: "link",
+      icon: <FileDiff />,
+      href: "/how-to/ingest-from-a-source/ingest-cdc-files",
+      label: "CDC files",
+      description: "Import CDC logs and deduplicate them yourself.",
+    },
+    {
+      type: "link",
+      icon: <Activity />,
+      href: "/how-to/ingest-from-a-source/stream-cdc-into-bauplan",
+      label: "CDC into Bauplan",
+      description: "Let a CDC provider write deduplicated tables directly.",
+    },
+    {
+      type: "link",
+      icon: <DatabaseBackup />,
+      href: "/how-to/ingest-from-a-source/ingest-scheduled-database-dumps",
+      label: "Scheduled database dumps",
+      description: "Cheap nightly dumps from a replica, in batches.",
+    },
+    {
+      type: "link",
+      icon: <Webhook />,
+      href: "/how-to/ingest-from-a-source/ingest-from-an-api",
+      label: "An API",
+      description: "Pull from third-party APIs and land Parquet on object storage.",
+    },
+    {
+      type: "link",
+      icon: <Layers />,
+      href: "/how-to/ingest-from-a-source/register-existing-iceberg-tables",
+      label: "Existing Iceberg tables",
+      description: "Register Iceberg tables created by other systems.",
+    },
   ]}
 />
+</div>
 
 ## Related
 
