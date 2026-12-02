@@ -7,6 +7,7 @@ pub mod arrow_schema;
 pub mod branch;
 pub mod catalog;
 pub mod catalog_ref;
+pub mod diagnostic;
 pub mod error;
 pub mod model;
 pub mod namespace;
