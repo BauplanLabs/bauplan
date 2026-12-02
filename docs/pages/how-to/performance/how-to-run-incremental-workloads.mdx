@@ -78,7 +78,11 @@ Suppose you use a 2-hour lookback window with hourly partitions. The 9 AM run th
 
 The orchestrator computes the window from the scheduled time of the run, as a half-open interval aligned to the hour, and passes it as run parameters, declared with a default in the project file as described in [how to parametrize a pipeline](/how-to/build-pipelines/how-to-parametrize-a-pipeline). Schedule the run for an hour once that hour is over, for instance the run for 9 AM data at 10:10 AM, to guarantee that the run reads the events received up to the end of the hour.
 
-```python type:ignore
+```python
+#! from datetime import datetime
+#! client = bauplan.Client()
+#! branch = "alice.dev"
+#! scheduled_time = datetime.now()
 from datetime import timedelta
 
 # How many hours before the current one each run processes again
@@ -86,15 +90,14 @@ LOOKBACK = timedelta(hours=2)
 
 # scheduled_time is the hour the run processes, in UTC
 current_hour = scheduled_time.replace(minute=0, second=0, microsecond=0)
-parameters = {
-    "window_start": (current_hour - LOOKBACK).isoformat(),
-    "window_end": (current_hour + timedelta(hours=1)).isoformat(),
-}
 state = client.run(
-    project_dir="pipelines/events", 
-    ref=branch, 
-    parameters=parameters, 
-    detach=True
+    project_dir="pipelines/events",
+    ref=branch,
+    parameters={
+        "window_start": (current_hour - LOOKBACK).isoformat(),
+        "window_end": (current_hour + timedelta(hours=1)).isoformat(),
+    },
+    detach=True,
 )
 ```
 

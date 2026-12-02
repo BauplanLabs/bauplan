@@ -25,7 +25,7 @@ Set `partitioned_by` in the decorator of a Python model or in the header of a SQ
 <Tabs groupId="model-language">
 <TabItem value="python" label="Python">
 
-```python type:ignore title="models.py"
+```python title="models.py"
 from typing import Annotated
 
 import bauplan
@@ -59,7 +59,7 @@ def daily_revenue(
     import polars as pl
 
     return (
-        pl.from_arrow(orders)
+        pl.DataFrame(orders)
         .group_by("order_date", "country")
         .agg(
             pl.col("amount").sum().alias("revenue"),

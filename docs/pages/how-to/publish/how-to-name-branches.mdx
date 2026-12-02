@@ -30,7 +30,8 @@ For a personal branch, the rest of the name is the topic you are working on.
 
 Scheduled jobs run as a dedicated user that acts as a service account, with a descriptive name such as `etl`, so the prefix already tells you that an orchestrator created the branch and not a person or an agent. After the prefix, put the name of the pipeline, for instance `orders`, the scope of the operation, for instance `ingestion` or `transformation`, the environment, for instance `dev` or `prod`, and a UTC timestamp:
 
-```python type:ignore
+```python
+#! username = "alice"
 from datetime import datetime, timezone
 
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")

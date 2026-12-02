@@ -44,7 +44,9 @@ For [managed tables](/concepts/tables#managed-tables), Bauplan rewrites and opti
 
 Decouple the batches you read from the files you write. Accumulate the batches in a buffer, and write a file only when the buffer reaches the target size.
 
-```python type:ignore
+```python
+#! def read_source_in_batches() -> list[pyarrow.RecordBatch]:
+#!     return []
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -79,7 +81,10 @@ Configure the service to flush by size rather than per record, with a time limit
 
 If possible, avoid writing large files to your object storage in the first place, and do not import a single multi-gigabyte file as it is. If the files come from an external system you have no control over, split them with a script like this.
 
-```python type:ignore
+```python
+#! aws_access_key_id = "..."
+#! aws_secret_access_key = "..."
+#! aws_region = "us-east-1"
 import polars as pl
 
 # Credentials for the bucket, for instance on AWS

@@ -29,7 +29,8 @@ Read tables that a pipeline builds for the app, with the joins and aggregations 
 
 Every query is a job with a fixed startup cost. An app that queries on every page load is slow. Cache the results, keyed by the commit the query reads. A key such as `"main"` keeps serving old results after a merge. The [commit hash](/concepts/catalog-and-branches#commits-tags-and-time-travel) changes with every merge and makes a correct key:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
 from functools import lru_cache
 
 import pyarrow as pa
@@ -59,7 +60,10 @@ Frameworks with their own cache decorators work the same way. Include the commit
 
 A page with several charts runs one query per chart. Run them in parallel from the shared client. The page then waits only for the slowest query, not for all of them in sequence:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! def query_at_commit(sql: str, commit_hash: str) -> pyarrow.Table:
+#!     return pyarrow.table({})
 from concurrent.futures import ThreadPoolExecutor
 
 head = client.get_branch("main").hash
@@ -85,7 +89,8 @@ Accept only values you can check, and build the SQL from the checked value, neve
 - Parse a date or a number with `date.fromisoformat` or `int`, which raise an error on anything else.
 - Check that a choice, such as a country, is one of a fixed list of values.
 
-```python type:ignore
+```python
+#! start_text = "2026-09-01"
 from datetime import date
 
 # Raises ValueError for anything that is not a date

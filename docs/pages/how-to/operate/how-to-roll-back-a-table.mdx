@@ -32,7 +32,8 @@ for commit in client.get_commits("main", limit=20):
 
 Pick the commit just before the bad write, and read the table as it was at that commit, by passing the ref `main@<hash>` to the query. The same query on `main` and on the candidate commit shows whether that state is the one you want to return to:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
 healthy_ref = "main@93011e704c9990740b6d70ff97240bb11a9d0504c8d504c82a2acd2274f2514d"
 
 check = """
@@ -55,7 +56,9 @@ If no other table was computed from the bad data, roll back that one table. If t
 
 [`revert_table`](/reference/bauplan#bauplan-client-revert_table) replaces the table on the target branch with its state at the source ref, in one commit:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! healthy_ref = "main@abc123"
 client.revert_table(
     "orders",
     namespace="sales",
@@ -75,7 +78,10 @@ Only admins can revert a table on `main`.
 
 When the bad write touched several tables, reverting them one by one on `main` produces one commit per table, and readers can see a mix of old and new tables between two reverts. Revert them on a branch instead, check them there, and merge the branch, so that `main` moves from the bad state to the healthy one in a single commit:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! healthy_ref = "main@abc123"
+#! check = "SELECT COUNT(*) FROM orders"
 # Corrupted tables
 TABLES = ["orders", "customers"]
 

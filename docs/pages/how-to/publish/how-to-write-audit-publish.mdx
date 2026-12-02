@@ -39,7 +39,9 @@ The audit is not a separate step that runs after the write but is part of the pi
 
 A run is [atomic](/concepts/catalog-and-branches#transactional-branches): when it fails, none of its writes reach the branch, and the branch keeps the data it had before the run. What is left for the job to do is read the state the run returned:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! state = client.run(project_dir=".")
 if state.job_status != "SUCCESS":
     raise RuntimeError(f"audit failed, branch not merged: {state.error}")
 ```
@@ -50,7 +52,9 @@ if state.job_status != "SUCCESS":
 
 If the run succeeded, merge the branch into `main`. Every table the run wrote reaches `main` in one commit, so consumers see either the previous state or the new one, never a mix:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 client.merge_branch(source_ref=branch, into_branch="main")
 client.delete_branch(branch)
 ```

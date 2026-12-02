@@ -118,7 +118,9 @@ Keep the original column next to the promoted fields, as a JSON string. It prese
 
 The example above reads a JSON string. If the source column is a struct, read the fields with `struct.field` and encode the column as JSON:
 
-```python type:ignore
+```python
+#! import polars as pl
+#! staged = pyarrow.table({})
 pl.DataFrame(staged).with_columns(
     pl.col("customer").struct.field("id").alias("customer_id"),
     pl.col("customer").struct.field("country").alias("customer_country"),
@@ -135,7 +137,9 @@ See [how to speed up reads](/how-to/performance/how-to-speed-up-reads) for how f
 
 `main.py` ends by running the pipeline, dropping the staging table and merging:
 
-```python type:ignore title="main.py"
+```python title="main.py"
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 run = client.run(
     project_dir="events_ingestion",
     ref=branch,

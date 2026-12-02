@@ -106,7 +106,9 @@ def customer_revenue(
 
 Declare what each input reads from a table that already exists on the branch. A projection schema selects columns and checks their types; a filter selects rows. Both are pushed down to the table scan, so the model loads less data. For example, this model reads two columns and only the large orders:
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! import pyarrow as pa
 class OrderColumns(bauplan.TableSchema):
     """Columns of raw.orders used by this model."""
 
@@ -138,7 +140,7 @@ How to write filters the scan can use is in [how to speed up reads](/how-to/perf
     import polars as pl
 
     return (
-        pl.from_arrow(orders)
+        pl.DataFrame(orders)
         .group_by("customer_id", "order_date")
         .agg(pl.col("amount").sum().alias("revenue"), pl.len().cast(pl.Int64).alias("orders"))
         .to_arrow()
@@ -185,7 +187,8 @@ The docstring of each schema and the `doc` of each field become the documentatio
 - **In a schema's docstring,** say whether it's a projection schema or an output schema, and which models use it.
 - **In a column's `doc`,** say what to expect from its values, such as a range, a filter already applied or a number that stands for a category, and whether the column is used in a join or an aggregation.
 
-```python type:ignore
+```python
+#! from typing import Annotated
 class SelectedInputColumns(bauplan.TableSchema):
     """
     Projection schema applied to `input_table` containing three columns.
@@ -204,7 +207,10 @@ class SelectedInputColumns(bauplan.TableSchema):
 
 Set `lineage` on an output field that comes from an input field, as `col_1` does here. Its `doc` follows the same advice as the input schema's.
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! class SelectedInputColumns(bauplan.TableSchema):
+#!     col_1: Annotated[bauplan.String, bauplan.TableField()]
 class CountByColOne(bauplan.TableSchema):
     """
     Output schema for `my_model` containing two columns.

@@ -20,7 +20,10 @@ Do not split those steps into separate jobs as that increases the complexity of 
 
 To run independent pipelines at the same time, submit them from a thread pool whose size is the maximum number of jobs you want running at once. Each worker submits one run detached and waits for it with `wait_for_job`, a helper that polls [`Client.get_job`](/reference/bauplan#bauplan-client-get_job) until the job finishes.
 
-```python type:ignore
+```python
+#! branch = "alice.dev"
+#! def wait_for_job(client: bauplan.Client, job_id: str | None, timeout_seconds: int) -> None:
+#!     pass
 from concurrent.futures import ThreadPoolExecutor
 
 import bauplan

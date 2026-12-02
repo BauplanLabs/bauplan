@@ -87,7 +87,7 @@ def top_products(
     import polars as pl
 
     return (
-        pl.from_arrow(lines)
+        pl.DataFrame(lines)
         .group_by("order_date", "product_id")
         .agg(pl.col("amount").sum().alias("revenue"))
         .filter(pl.col("revenue").rank("ordinal", descending=True).over("order_date") <= top_n)
@@ -107,7 +107,9 @@ bauplan run --param start_date=2026-09-01 --param end_date=2026-10-01 --param to
 
 From the SDK:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 client.run(
     project_dir="<project_dir>",
     ref=branch,

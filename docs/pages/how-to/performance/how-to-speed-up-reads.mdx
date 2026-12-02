@@ -68,7 +68,8 @@ Add a `filter` to the input declaration that drops the rows the model would disc
 
 The filter is best used with run parameters, as `$start_date` above, and the same model then serves every window; see [how to parametrize a pipeline](/how-to/build-pipelines/how-to-parametrize-a-pipeline). Write the filter as a string literal, and do not build it with an f-string or from a variable. Bauplan reads the filter from the code of the model before it runs anything, and rejects a filter that is not a string literal.
 
-```python type:ignore
+```python
+#! start_date = "2026-09-01"
 filter="event_date >= $start_date"     # accepted: a string literal with a run parameter
 filter=f"event_date >= {start_date}"   # rejected: built at run time, so Bauplan cannot read it
 ```

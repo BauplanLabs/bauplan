@@ -78,7 +78,9 @@ Write the manifest last, after every file it lists exists, under a prefix that n
 
 A dump is a full snapshot, and each run replaces the tables. Register each table as an [external table](/concepts/tables) over the files of this run, on a fresh data branch, then publish every table in one merge. Readers of `main` never see some tables from today and others from yesterday.
 
-```python type:ignore title="main.py"
+```python title="main.py"
+#! from typing import Any
+#! manifest: dict[str, Any] = {}
 from datetime import datetime, timezone
 
 import bauplan
