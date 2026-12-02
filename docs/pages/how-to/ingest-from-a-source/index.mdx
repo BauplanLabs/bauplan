@@ -1,5 +1,5 @@
 ---
-title: "How to ingest data into Bauplan"
+title: "Ingest data into Bauplan"
 sidebar_label: Overview
 description: "Turn files on object storage into Bauplan tables: pick an ingestion primitive, create a table once, and import new files on every run."
 ---
@@ -57,44 +57,44 @@ if state.job_status != "SUCCESS":
     raise RuntimeError(f"import failed: {state.error}")
 ```
 
-`create_table` reads the schema of the matching files and creates an empty table. If the files disagree on the type of a column, it fails and asks you to resolve the conflict in a table creation plan. See [how to control types at import](/how-to/import-and-lay-out-tables/how-to-control-types-at-import).
+`create_table` reads the schema of the matching files and creates an empty table. If the files disagree on the type of a column, it fails and asks you to resolve the conflict in a table creation plan. See [how to control types at import](/how-to/import-and-lay-out-tables/control-types-at-import).
 
 `import_data` does not raise when the import fails. Check the `job_status` of the state it returns, as above. To wait for a job that runs detached, poll it with [`Client.get_job`](/reference/bauplan#bauplan-client-get_job).
 
-An import only appends. It lists the files matching the search URI, skips the ones already imported into this table, and adds the rows of the rest. It never replaces the table, overwrites rows, removes a column, retypes a column, or compacts files. Files with a column the table does not have add that column, null for the existing rows. When the source schema changes in other ways, the import does not adapt the table. See [how to migrate tables](/how-to/operate/how-to-migrate-tables).
+An import only appends. It lists the files matching the search URI, skips the ones already imported into this table, and adds the rows of the rest. It never replaces the table, overwrites rows, removes a column, retypes a column, or compacts files. Files with a column the table does not have add that column, null for the existing rows. When the source schema changes in other ways, the import does not adapt the table. See [how to migrate tables](/how-to/operate/migrate-tables).
 
 The import identifies files by their path only. A file overwritten in place with new content is skipped by the next import, and its new rows never reach the table. Write new data under new object keys.
 
-Every import lists all objects under the search URI, and listing gets slower as the bucket grows. Narrow the URI to the files that can be new, for example the current date prefix. See [how to lay out data on object storage](/how-to/import-and-lay-out-tables/how-to-lay-out-data-on-object-storage).
+Every import lists all objects under the search URI, and listing gets slower as the bucket grows. Narrow the URI to the files that can be new, for example the current date prefix. See [how to lay out data on object storage](/how-to/import-and-lay-out-tables/lay-out-data-on-object-storage).
 
 Each import is a transaction. It runs on a temporary branch and merges into your branch only if it succeeds. You can safely run the same import again, since it adds nothing the second time.
 
-When the import has succeeded and you have checked the result, merge the branch into `main` and delete it. Use a new branch for the next run. Who and what publishes to `main` is covered in [how to bring data to production](/how-to/publish/how-to-bring-data-to-production).
+When the import has succeeded and you have checked the result, merge the branch into `main` and delete it. Use a new branch for the next run. Who and what publishes to `main` is covered in [how to bring data to production](/how-to/publish/bring-data-to-production).
 
 ## Replace a table
 
 An import only appends. To replace the contents of a table:
 
 1. On a data branch, recreate the table (`create_table` with `replace=True`, or delete it and create it again), import the new files, and merge. The merge replaces the table on `main` in one commit. Recreating a table resets its import history, and the next import reads every matching file again.
-2. Register the new files as an external staging table, and write the target table with a pipeline that uses the `REPLACE` materialization strategy. The staging pattern is shown in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/how-to-transform-data-at-import-time#extract-only-the-nested-fields-you-need).
+2. Register the new files as an external staging table, and write the target table with a pipeline that uses the `REPLACE` materialization strategy. The staging pattern is shown in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/transform-data-at-import-time#extract-only-the-nested-fields-you-need).
 
-2. Register the new files as an external staging table, and write the target table with a pipeline that uses the `REPLACE` [materialization strategy](/concepts/pipelines#materialization-strategies). The staging pattern is shown in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/how-to-transform-data-at-import-time#extract-only-the-nested-fields-you-need).
+2. Register the new files as an external staging table, and write the target table with a pipeline that uses the `REPLACE` [materialization strategy](/concepts/pipelines#materialization-strategies). The staging pattern is shown in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/transform-data-at-import-time#extract-only-the-nested-fields-you-need).
 
 ## Guides by source
 
 <ConceptCards
   items={[
-    { href: "/how-to/ingest-from-a-source/how-to-ingest-cdc-files", title: "CDC files", description: "Import CDC logs and deduplicate them yourself." },
-    { href: "/how-to/ingest-from-a-source/how-to-stream-cdc-into-bauplan", title: "CDC into Bauplan", description: "Let a CDC provider write deduplicated tables directly." },
-    { href: "/how-to/ingest-from-a-source/how-to-ingest-scheduled-database-dumps", title: "Scheduled database dumps", description: "Cheap nightly dumps from a replica, in batches." },
-    { href: "/how-to/ingest-from-a-source/how-to-ingest-from-an-api", title: "An API", description: "Pull from third-party APIs and land Parquet on object storage." },
-    { href: "/how-to/ingest-from-a-source/how-to-register-existing-iceberg-tables", title: "Existing Iceberg tables", description: "Register Iceberg tables created by other systems." },
+    { href: "/how-to/ingest-from-a-source/ingest-cdc-files", title: "CDC files", description: "Import CDC logs and deduplicate them yourself." },
+    { href: "/how-to/ingest-from-a-source/stream-cdc-into-bauplan", title: "CDC into Bauplan", description: "Let a CDC provider write deduplicated tables directly." },
+    { href: "/how-to/ingest-from-a-source/ingest-scheduled-database-dumps", title: "Scheduled database dumps", description: "Cheap nightly dumps from a replica, in batches." },
+    { href: "/how-to/ingest-from-a-source/ingest-from-an-api", title: "An API", description: "Pull from third-party APIs and land Parquet on object storage." },
+    { href: "/how-to/ingest-from-a-source/register-existing-iceberg-tables", title: "Existing Iceberg tables", description: "Register Iceberg tables created by other systems." },
   ]}
 />
 
 ## Related
 
-- [How to lay out data on object storage](/how-to/import-and-lay-out-tables/how-to-lay-out-data-on-object-storage)
-- [How to choose between managed and external tables](/how-to/import-and-lay-out-tables/how-to-choose-between-managed-and-external-tables)
-- [How to migrate tables](/how-to/operate/how-to-migrate-tables)
+- [Lay out data on object storage](/how-to/import-and-lay-out-tables/lay-out-data-on-object-storage)
+- [Choose between managed and external tables](/how-to/import-and-lay-out-tables/choose-between-managed-and-external-tables)
+- [Migrate tables](/how-to/operate/migrate-tables)
 - [Tables and namespaces](/concepts/tables)

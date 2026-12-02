@@ -6,7 +6,7 @@ description: "Get started with Bauplan. Get the titanic table, run a pipeline on
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-In this page you will run your first end-to-end Bauplan workflow with a toy example. It covers all the primitives you will need to successfully use Bauplan. All the tips and tricks to make Bauplan amenable to production-ready workflows are collected in our [how-to guides](/how-to/organize-code/how-to-structure-a-bauplan-repository).
+In this page you will run your first end-to-end Bauplan workflow with a toy example. It covers all the primitives you will need to successfully use Bauplan. All the tips and tricks to make Bauplan amenable to production-ready workflows are collected in our [how-to guides](/how-to/organize-code/structure-a-bauplan-repository).
 
 To get started, you will only need:
 
@@ -75,7 +75,7 @@ bauplan table get titanic
 
 We are now going to create a brand new table out of the *raw* Titanic data. This new table will aggregate the original data so that we can gain some further insights. In particular, we will explore how the survival rate varied by year of age.
 
-This new table will be created as the output of a **data pipeline**. In Bauplan, a data pipeline is represented by a [project](/how-to/build-pipelines/how-to-set-up-a-project). To scaffold a new one from a template, run:
+This new table will be created as the output of a **data pipeline**. In Bauplan, a data pipeline is represented by a [project](/how-to/build-pipelines/set-up-a-project). To scaffold a new one from a template, run:
 
 ```sh
 bauplan init --name first_workflow
