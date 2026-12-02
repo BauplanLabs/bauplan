@@ -7,7 +7,11 @@ export default {
       type: "category",
       label: "Learn Bauplan",
       collapsed: true,
-      items: ["learn/install-bauplan", "learn/set-up-your-agent"],
+      items: [
+        "learn/install-bauplan",
+        "learn/set-up-your-agent",
+        "learn/your-first-workflow",
+      ],
     },
     {
       type: "category",
