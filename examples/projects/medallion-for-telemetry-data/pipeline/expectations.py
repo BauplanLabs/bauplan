@@ -14,7 +14,7 @@ from bauplan.standard_expectations import expect_column_no_nulls
 
 
 @bauplan.expectation()
-@bauplan.python("3.11")
+@bauplan.python("3.13")
 def test_no_null_datetime(
     data: Annotated[pa.Table, Model("signal_clean")],
 ) -> bool:
@@ -24,7 +24,7 @@ def test_no_null_datetime(
 
 
 @bauplan.expectation()
-@bauplan.python("3.11")
+@bauplan.python("3.13")
 def test_no_null_signal(
     data: Annotated[pa.Table, Model("signal_clean")],
 ) -> bool:
@@ -34,7 +34,7 @@ def test_no_null_signal(
 
 
 @bauplan.expectation()
-@bauplan.python("3.11")
+@bauplan.python("3.13")
 def test_no_null_value(
     data: Annotated[pa.Table, Model("signal_clean")],
 ) -> bool:

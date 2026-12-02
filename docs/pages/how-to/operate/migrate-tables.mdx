@@ -94,7 +94,7 @@ import pyarrow as pa
 
 
 @bauplan.model(materialization_strategy="REPLACE")
-@bauplan.python("3.13", pip={"polars": "2.0.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def orders_migrated(
     orders: Annotated[pa.Table, bauplan.Model("orders")],
 ) -> Annotated[pa.Table, OrdersMigrated]:

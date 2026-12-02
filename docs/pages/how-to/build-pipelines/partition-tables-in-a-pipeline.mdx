@@ -51,7 +51,7 @@ class DailyRevenue(bauplan.TableSchema):
 
 
 @bauplan.model(materialization_strategy="REPLACE", partitioned_by=["month(order_date)"])
-@bauplan.python("3.13", pip={"polars": "2.0.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def daily_revenue(
     orders: Annotated[pa.Table, bauplan.Model("sales.orders", projection_schema=OrderColumns)],
 ) -> Annotated[pa.Table, DailyRevenue]:

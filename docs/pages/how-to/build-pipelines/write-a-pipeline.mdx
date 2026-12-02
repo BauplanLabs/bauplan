@@ -83,7 +83,7 @@ class CustomerRevenue(bauplan.TableSchema):
     materialization_strategy="REPLACE",
     partitioned_by=["day(order_date)"],
 )
-@bauplan.python("3.13", pip={"polars": "1.40.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 ```
 
 [`@bauplan.model`](/reference/bauplan-sdk-types#bauplan-sdk-types-model-function) sets the table the model writes and how it's written; see [pick a strategy for each model](/how-to/build-pipelines/materialize-pipeline-outputs#pick-a-strategy-for-each-model).
@@ -163,7 +163,7 @@ class CustomerOrders(bauplan.TableSchema):
     orders: bauplan.Int64
 
 @bauplan.model()
-@bauplan.python("3.13", pip={"duckdb": "2.0.0"})
+@bauplan.python("3.13", pip={"duckdb": "2.0.1"})
 def customer_orders(
     orders: Annotated[pa.Table, bauplan.Model("clean_orders")],
 ) -> Annotated[pa.Table, CustomerOrders]:

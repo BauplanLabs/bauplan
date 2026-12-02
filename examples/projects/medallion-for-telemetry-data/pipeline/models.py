@@ -51,7 +51,7 @@ class SignalCleanSchema(TableSchema):
 
 
 @bauplan.model()
-@bauplan.python("3.11", pip={"duckdb": "2.0.0"})
+@bauplan.python("3.13", pip={"duckdb": "2.0.1"})
 def signal_clean(
     bronze_data: Annotated[
         pa.Table,
@@ -135,7 +135,7 @@ class SignalSummarySchema(TableSchema):
 
 
 @bauplan.model(materialization_strategy="REPLACE")
-@bauplan.python("3.11", pip={"polars": "2.0.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def signal_summary(
     data: Annotated[
         pa.Table,

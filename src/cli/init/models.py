@@ -44,7 +44,7 @@ class SurvivalRateSchema(bauplan.TableSchema):
 
 
 @bauplan.model()
-@bauplan.python("3.12", pip={"polars": "1.37"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def survival_rate_by_age(
     passengers: Annotated[
         pyarrow.Table,
@@ -88,7 +88,7 @@ class PassengerAgeGroup(bauplan.TableSchema):
 
 
 @bauplan.expectation()
-@bauplan.python("3.12")
+@bauplan.python("3.13")
 def test_age(
     data: Annotated[
         pyarrow.Table,

@@ -46,7 +46,7 @@ class TripTimingColumns(TableSchema):
 
 
 @bauplan.expectation()
-@bauplan.python("3.11")
+@bauplan.python("3.13")
 def test_on_scene_not_before_request(
     data: Annotated[
         pa.Table,
