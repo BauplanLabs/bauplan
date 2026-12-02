@@ -239,12 +239,26 @@ bauplan run
 
 Bauplan will run your code (remotely, on the cloud) and verify that the output table conforms with the expectations. However, you will soon realize that the table was not written anywhere. This is expected because we did not specify any [materialization strategy](/concepts/pipelines#materialization-strategies) for it. To write it to your branch as a table, set its `materialization_strategy` in `models.py`:
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! class SurvivalColumns(bauplan.TableSchema): ...
+#! class SurvivalRateSchema(bauplan.TableSchema): ...
 # Add a materialization strategy to write the table.
 # "REPLACE" will overwrite any existing table with that name.
 @bauplan.model(materialization_strategy="REPLACE")
 @bauplan.python("3.13", pip={"polars": "2.2.0"})
-def survival_rate_by_age(...)
+def survival_rate_by_age(
+    passengers: Annotated[
+        pyarrow.Table,
+        bauplan.Model(
+            "titanic",
+            projection_schema=SurvivalColumns,
+            filter="Age IS NOT NULL",
+        ),
+    ],
+) -> Annotated[pyarrow.Table, SurvivalRateSchema]:
+    ...
+#!     return pyarrow.table({})
 ```
 
 You can now re-run it and you will see it appear on your branch!

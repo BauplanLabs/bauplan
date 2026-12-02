@@ -27,7 +27,7 @@ In Bauplan, partition the table by the time the data was created, not by the tim
 
 The following model runs every hour on raw events organized by the hour they were received, and writes them to a table partitioned by the hour they were created. Each run reads a window that covers the current hour and the two before it.
 
-```python type:ignore
+```python
 from typing import Annotated
 
 import bauplan
@@ -68,6 +68,7 @@ def events(
     import polars as pl
 
     ...
+#!     return pa.table({})
 ```
 
 The filtering condition on `created_at` is necessary because partitions read by a run may contain late arrivals (or even future events in some cases). Besides removing spurious events, the condition keeps the output inside `overwrite_filter`.
