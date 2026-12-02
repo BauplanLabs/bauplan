@@ -87,10 +87,10 @@ const redirects = [
   { from: "/tutorial/import", to: "/learn/install-bauplan" },
   { from: "/tutorial/s3-permissions", to: "/learn/install-bauplan" },
   // Sections replaced by the How-to guides
-  { from: "/overview", to: "/" },
+  { from: "/overview", to: "/concepts/architecture" },
   { from: "/overview/execution-model", to: "/concepts/pipelines#execution-model" },
-  { from: "/overview/architecture", to: "/" },
-  { from: "/overview/deployment", to: "/" },
+  { from: "/overview/architecture", to: "/concepts/architecture" },
+  { from: "/overview/deployment", to: "/concepts/architecture" },
   { from: "/common-scenarios", to: "/learn/install-bauplan" },
   { from: "/common-scenarios/sdk-or-cli", to: "/learn/install-bauplan" },
   { from: "/common-scenarios/detached-runs", to: "/reference/bauplan" },

@@ -118,6 +118,7 @@ export default {
         "concepts/tables",
         "concepts/semantics",
         "concepts/pipelines",
+        "concepts/architecture",
       ],
     },
     {
