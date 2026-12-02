@@ -38,7 +38,11 @@ A parameter reaches a model in a filter, or as an argument of the function. The 
 
 Write `$name` in the `filter` of an input. Bauplan replaces it with the run's value before it reads the table:
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! import pyarrow as pa
+#! class OrderLines(bauplan.TableSchema): ...
+#! class TopProducts(bauplan.TableSchema): ...
 def top_products(
     lines: Annotated[
         pa.Table,
@@ -48,9 +52,9 @@ def top_products(
             filter="order_date >= $start_date AND order_date < $end_date", # Parameters used to filter input data
         ),
     ],
-    ...
 ) -> Annotated[pa.Table, TopProducts]:
     ...
+#!     return pa.table({})
 ```
 
 **Build filters with `$name`, not by editing the string.** Filters are read from the source before the run and must be string literals. A parameter is the only way to change a filter between runs without changing the code.
@@ -61,15 +65,21 @@ def top_products(
 
 Use the same parameters in `overwrite_filter`. Each run then rewrites exactly the window it read:
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! import pyarrow as pa
+#! class TopProducts(bauplan.TableSchema): ...
 @bauplan.model(
     materialization_strategy="OVERWRITE_PARTITIONS",
     partitioned_by=["order_date"],
     overwrite_filter="order_date >= $start_date AND order_date < $end_date", # Parameters used to overwrite partitions
 )
 @bauplan.python("3.13")
-def top_products(...) -> Annotated[pa.Table, TopProducts]:
+def top_products(
+    lines: Annotated[pa.Table, bauplan.Model("sales.order_lines")],
+) -> Annotated[pa.Table, TopProducts]:
     ...
+#!     return pa.table({})
 ```
 
 See [overwrite a window of partitions](/how-to/build-pipelines/materialize-pipeline-outputs#overwrite-a-window-of-partitions).
@@ -78,9 +88,12 @@ See [overwrite a window of partitions](/how-to/build-pipelines/materialize-pipel
 
 Add an argument annotated with `bauplan.Parameter("<name>")`. The function receives the value as an ordinary Python variable:
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! import pyarrow as pa
+#! class TopProducts(bauplan.TableSchema): ...
 def top_products(
-    lines: Annotated[pa.Table, bauplan.Model("sales.order_lines", ...)],
+    lines: Annotated[pa.Table, bauplan.Model("sales.order_lines")],
     top_n: Annotated[int, bauplan.Parameter("top_n")], # Parameters used as input to the function, usable as standard Python variables
 ) -> Annotated[pa.Table, TopProducts]:
     """Rank products by revenue within each day, and keep the first top_n."""

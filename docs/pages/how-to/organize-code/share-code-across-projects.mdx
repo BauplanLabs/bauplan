@@ -25,8 +25,10 @@ See [how to organize SQL files](/how-to/organize-code/organize-sql-files) for SQ
 
 When the same code is used by many projects and it can be made public, publish it as a package on a public index, and declare it on the models that use it, like any other dependency.
 
-```python type:ignore
+```python
 @bauplan.python("3.13", pip={"shared-utils": "1.2.0"})
+#! def model() -> pyarrow.Table:
+#!     return pyarrow.table({})
 ```
 
 <Warning>

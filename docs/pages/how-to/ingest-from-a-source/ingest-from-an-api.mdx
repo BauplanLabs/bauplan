@@ -72,7 +72,10 @@ Keep the date as a column in the file, not only in the object storage path, as B
 
 Last, write a manifest with the window and the files of this run, and pass its location to `main.py`, for example as a command-line argument from the scheduler:
 
-```python type:ignore title="collector.py"
+```python title="collector.py"
+#! from datetime import date
+#! start, end = date(2026, 11, 23), date(2026, 11, 26)
+#! files: list[str] = []
 import json
 from datetime import datetime, timezone
 
@@ -107,7 +110,7 @@ The window overlaps with previous runs, and the new files must replace the rows 
 If the API returns records that never change, such as events with unique IDs, there is no window to overwrite. Write each run under a new path and import the new files directly into a managed table, as in [how to ingest data into Bauplan](/how-to/ingest-from-a-source).
 </Note>
 
-```python type:ignore title="main.py"
+```python title="main.py"
 import json
 import sys
 from datetime import datetime, timezone

@@ -77,13 +77,15 @@ class CustomerRevenue(bauplan.TableSchema):
 
 #### Add the decorators
 
-```python type:ignore
+```python
 @bauplan.model(
     name="analytics.customer_revenue",
     materialization_strategy="REPLACE",
     partitioned_by=["day(order_date)"],
 )
 @bauplan.python("3.13", pip={"polars": "2.2.0"})
+#! def customer_revenue() -> pyarrow.Table:
+#!     return pyarrow.table({})
 ```
 
 [`@bauplan.model`](/reference/bauplan-sdk-types#bauplan-sdk-types-model-function) sets the table the model writes and how it's written; see [pick a strategy for each model](/how-to/build-pipelines/materialize-pipeline-outputs#pick-a-strategy-for-each-model).
@@ -94,12 +96,16 @@ In [`@bauplan.python`](/reference/bauplan-sdk-types#bauplan-sdk-types-python-fun
 
 #### Declare the inputs and the output
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! import pyarrow as pa
+#! class CustomerRevenue(bauplan.TableSchema): ...
 def customer_revenue(
     # A model of the project, or a table in the catalog
     orders: Annotated[pa.Table, bauplan.Model("clean_orders")],
 ) -> Annotated[pa.Table, CustomerRevenue]:
     """Aggregate valid orders per customer and day."""
+#!     return pa.table({})
 ```
 
 `bauplan.Model("<name>")` works for both kinds of input. If a model in the project is called `<name>`, Bauplan runs it first and passes its output to this model. Otherwise, it reads the table called `<name>` from the branch. The return annotation names the output schema.
@@ -136,7 +142,8 @@ How to write filters the scan can use is in [how to speed up reads](/how-to/perf
 
 #### Write the function body
 
-```python type:ignore
+```python
+#! def customer_revenue(orders: pyarrow.Table) -> pyarrow.Table:
     import polars as pl
 
     return (
@@ -155,7 +162,9 @@ Return a PyArrow table, converting from Polars or pandas first. Cast types that 
 
 To run a query in the middle of a Python model's logic, use an embedded engine such as DuckDB, declared as a dependency. This is also how to write a step in SQL when it reads another model's output:
 
-```python type:ignore
+```python
+#! from typing import Annotated
+#! import pyarrow as pa
 class CustomerOrders(bauplan.TableSchema):
     """Order count per customer."""
 
@@ -170,8 +179,9 @@ def customer_orders(
     """Count the orders of each customer."""
     import duckdb
 
-    # DuckDB reads the Arrow table through the name of its variable
-    return duckdb.sql(
+    con = duckdb.connect()
+    con.register("orders", orders)
+    return con.sql(
         "SELECT customer_id, COUNT(*) AS orders FROM orders GROUP BY customer_id"
     ).to_arrow_table()
 ```
