@@ -192,6 +192,15 @@ export default {
           padding: 12,
           subGraphTitleMargin: { top: 10, bottom: 12 },
         },
+        gantt: {
+          barHeight: 36,
+          barGap: 10,
+          fontSize: 14,
+          sectionFontSize: 14,
+          topPadding: 56,
+          leftPadding: 110,
+          gridLineStartPadding: 40
+        },
         themeVariables: {
           fontFamily: "Satoshi, sans-serif",
           fontSize: "14px",
