@@ -76,8 +76,6 @@ When the import has succeeded and you have checked the result, merge the branch 
 An import only appends. To replace the contents of a table:
 
 1. On a data branch, recreate the table (`create_table` with `replace=True`, or delete it and create it again), import the new files, and merge. The merge replaces the table on `main` in one commit. Recreating a table resets its import history, and the next import reads every matching file again.
-2. Register the new files as an external staging table, and write the target table with a pipeline that uses the `REPLACE` materialization strategy. The staging pattern is shown in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/transform-data-at-import-time#extract-only-the-nested-fields-you-need).
-
 2. Register the new files as an external staging table, and write the target table with a pipeline that uses the `REPLACE` [materialization strategy](/concepts/pipelines#materialization-strategies). The staging pattern is shown in [extract only the nested fields you need](/how-to/import-and-lay-out-tables/transform-data-at-import-time#extract-only-the-nested-fields-you-need).
 
 ## Guides by source
