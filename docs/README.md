@@ -34,6 +34,7 @@ Tag a node with one of these classes when its role matters:
 | `:::code`     | a node whose label is a code snippet  |
 | `:::title`    | a group title that arrows must avoid  |
 | `:::spacer`   | invisible; balances a `:::title` node |
+| `:::highlight` | something we want the user to pay attention to |
 
   ```mermaid
   flowchart TB
