@@ -34,7 +34,8 @@ metadata_location = source_catalog.load_table(("sales", "orders")).metadata_loca
 
 Register the table on a [data branch](/concepts/catalog-and-branches#data-branches), check it, and merge it like any other change:
 
-```python type:ignore title="register.py"
+```python title="register.py"
+#! metadata_location = "s3://partner-bucket/warehouse/sales/orders/metadata/00042.metadata.json"
 from datetime import datetime, timezone
 
 import bauplan

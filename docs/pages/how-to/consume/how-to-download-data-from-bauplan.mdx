@@ -37,7 +37,8 @@ Do not page through a table with `LIMIT` and `OFFSET` instead. Each page is a ne
 
 To process the rows without writing them to disk, iterate over `query_to_generator`:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
 rows = client.query_to_generator(
     "SELECT order_id, amount FROM analytics.orders WHERE created_at >= '2026-09-01'",
     ref="main",

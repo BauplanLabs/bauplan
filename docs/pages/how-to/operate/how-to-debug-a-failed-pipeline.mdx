@@ -34,7 +34,9 @@ to list all the jobs recently run and read their status.
 
 The job logs contain what every model printed, including the Python traceback of the model that failed. The job context, on the other hand, tells you where and what the job ran: the ref it was submitted against, the [transactional branch](/concepts/catalog-and-branches#transactional-branches) that held its writes, the DAG and the exact code that was shipped.
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! job_id = "1234"
 # Everything the models printed, tracebacks included
 for event in client.get_job_logs(job_id):
     print(f"[{event.level}] {event.message}")
@@ -53,7 +55,10 @@ for path, source in context.snapshot_dict.items():
 
 A run resolves its inputs at the commit its ref pointed to when the job started. If you rerun the same code against the current `main`, you read data that may have changed since, and the failure may disappear or turn into a different one. Create a debug branch from the commit the failed run read instead:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! job_id = "1234"
+#! context = client.get_job_context(job_id)
 # Fetch the job that failed
 job = client.get_job(job_id)
 
@@ -80,7 +85,9 @@ client.create_branch(debug_branch, from_ref=f"{source_branch}@{commit.ref.hash}"
 
 Query the inputs of the failing model on the debug branch to find the rows that break it:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! debug_branch = "alice.debug-1234"
 rows = client.query(
     "SELECT order_id, amount FROM orders WHERE amount IS NULL",
     ref=debug_branch,
@@ -94,7 +101,9 @@ When the failure is in the middle of a DAG, `context.tx_ref` is the transactiona
 
 Run the pipeline on the debug branch as a dry run, so that it computes every model and checks every expectation without materializing anything:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! debug_branch = "alice.debug-1234"
 state = client.run("./pipelines/orders", ref=debug_branch, dry_run=True)
 print(state.job_status, state.error)
 ```

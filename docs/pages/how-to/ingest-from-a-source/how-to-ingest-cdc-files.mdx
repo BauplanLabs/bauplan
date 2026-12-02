@@ -45,7 +45,10 @@ if not client.has_table(table="orders_log", ref=branch, namespace="raw"):
 
 Then import on every run. Files already imported are automatically skipped by Bauplan, and each run adds only the change files written since the last one:
 
-```python type:ignore title="main.py"
+```python title="main.py"
+#! client = bauplan.Client()
+#! branch = "alice.dev"
+#! uri = "s3://my-bucket/cdc/app_db/orders/*.parquet"
 state = client.import_data(table="orders_log", search_uri=uri, branch=branch, namespace="raw")
 if state.job_status != "SUCCESS":
     raise RuntimeError(f"import failed: {state.error}")
@@ -102,7 +105,9 @@ WHERE rn = 1 AND op != 'delete'
 
 Run it on the same branch after the import, check the result, and merge:
 
-```python type:ignore title="main.py"
+```python title="main.py"
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 run = client.run(project_dir="orders_state", ref=branch, namespace="app")
 if run.job_status != "SUCCESS":
     raise RuntimeError(f"run failed: {run.error}")

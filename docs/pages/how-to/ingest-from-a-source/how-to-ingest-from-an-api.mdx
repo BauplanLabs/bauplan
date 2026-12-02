@@ -20,7 +20,9 @@ api_ingestion/
 
 APIs often revise recent data after the fact. Pull a trailing window of several days on every run rather than only the last day, to pick up the revisions:
 
-```python type:ignore title="collector.py"
+```python title="collector.py"
+#! API_URL = "https://api.example.com"
+#! API_TOKEN = "..."
 from datetime import date, timedelta
 
 import requests
@@ -51,7 +53,8 @@ Handle pagination in whatever form the API uses (cursor, page token, offset). Ke
 
 Write the rows under a path that identifies the day the data describes, not the day you collected it. Pulling a day again then overwrites the file of that day instead of adding a second copy:
 
-```python type:ignore title="collector.py"
+```python title="collector.py"
+#! rows: list[dict] = []
 import pandas as pd
 
 frame = pd.DataFrame(rows)
@@ -182,7 +185,10 @@ The staging table must have a different name from the target table. Otherwise th
 
 ## Run, clean up and publish
 
-```python type:ignore title="main.py"
+```python title="main.py"
+#! client = bauplan.Client()
+#! branch = "alice.dev"
+#! manifest = {"start": "2026-11-23", "end": "2026-11-26"}
 run = client.run(
     project_dir="pipelines/analytics_ingestion",
     ref=branch,

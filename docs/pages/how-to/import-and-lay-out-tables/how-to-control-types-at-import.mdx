@@ -34,7 +34,9 @@ plan = yaml.safe_load(plan_state.plan)
 
 Set `dst_datatype` for the columns that need it, before any data is written:
 
-```python type:ignore
+```python
+#! from typing import Any
+#! plan: dict[str, Any] = {}
 # Destination types for the columns that inference gets wrong, in the format of dst_datatype
 TYPE_OVERRIDES = {
     "coupon_code": [{"datatype": "string"}],  # all null in the source files
@@ -52,7 +54,13 @@ Change only `dst_datatype`, and leave `src_datatypes` as it is, since it records
 
 Apply the edited plan to create the table, then import:
 
-```python type:ignore
+```python
+#! from typing import Any
+#! import yaml
+#! client = bauplan.Client()
+#! branch = "alice.dev"
+#! search_uri = "s3://my-bucket/raw/orders/*.parquet"
+#! plan: dict[str, Any] = {}
 # apply_table_creation_plan expects a YAML string
 client.apply_table_creation_plan(plan=yaml.safe_dump(plan))
 client.import_data(table="orders", search_uri=search_uri, branch=branch, namespace="raw")

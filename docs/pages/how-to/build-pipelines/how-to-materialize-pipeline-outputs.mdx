@@ -36,7 +36,7 @@ Set the strategy in the decorator of a Python model or in the header of a SQL mo
 <Tabs groupId="model-language">
 <TabItem value="python" label="Python">
 
-```python type:ignore title="models.py"
+```python title="models.py"
 from typing import Annotated
 
 import bauplan
@@ -59,7 +59,7 @@ def customer_revenue(
     import polars as pl
 
     return (
-        pl.from_arrow(orders)
+        pl.DataFrame(orders)
         .group_by("customer_id")
         .agg(pl.col("amount").sum().alias("revenue"))
         .to_arrow()
@@ -107,7 +107,7 @@ Use `OVERWRITE_PARTITIONS` when each run recomputes a known window of a table, s
 
 Set `materialization_strategy="OVERWRITE_PARTITIONS"` and an `overwrite_filter` on the partition column. Read the same window from the input, with the same filter and parameters:
 
-```python type:ignore
+```python
 from typing import Annotated
 
 import bauplan
@@ -150,7 +150,7 @@ def daily_active_users(
     import polars as pl
 
     return (
-        pl.from_arrow(events)
+        pl.DataFrame(events)
         .group_by("event_date")
         .agg(pl.col("user_id").n_unique().cast(pl.Int64).alias("active_users"))
         .to_arrow()

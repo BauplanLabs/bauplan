@@ -128,7 +128,10 @@ The audit project contains expectations and the SQL models they read. It runs as
 
 Do not merge the ingestion branch into `main`. It lives for months, and merging a long-lived branch is slow and conflict-prone. Copy the audited tables into a short-lived branch from `main` and merge that instead:
 
-```python type:ignore title="publish.py"
+```python title="publish.py"
+#! from datetime import datetime, timezone
+#! client = bauplan.Client()
+#! ingestion_commit = "main@abc123"
 main_commit = client.get_branch("main").hash
 
 # A table changed if its metadata file differs between the two commits

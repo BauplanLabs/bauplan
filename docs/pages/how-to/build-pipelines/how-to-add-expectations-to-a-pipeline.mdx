@@ -74,7 +74,7 @@ def test_on_scene_not_before_request(
 
     # Null comparisons produce null masks, and DataFrame.filter drops them
     reversed_timestamps = pl.col("on_scene_datetime") < pl.col("request_datetime")
-    violation_count = pl.from_arrow(trips).filter(reversed_timestamps).height
+    violation_count = pl.DataFrame(trips).filter(reversed_timestamps).height
 ```
 
 **Decide how the check treats nulls.** If the columns can be null, decide whether a row with a null passes or fails. In the example, rows where either timestamp is null are left out of the comparison.
@@ -91,7 +91,7 @@ def test_on_scene_not_before_request(
 <details>
 <summary>The whole expectation</summary>
 
-```python type:ignore
+```python
 from typing import Annotated
 
 import bauplan
@@ -116,7 +116,7 @@ def test_on_scene_not_before_request(
 
     # Null comparisons produce null masks, and DataFrame.filter drops them
     reversed_timestamps = pl.col("on_scene_datetime") < pl.col("request_datetime")
-    violation_count = pl.from_arrow(trips).filter(reversed_timestamps).height
+    violation_count = pl.DataFrame(trips).filter(reversed_timestamps).height
 
     assert violation_count == 0, (
         f"{violation_count} rows have on_scene_datetime before request_datetime"

@@ -33,7 +33,8 @@ df = pl.DataFrame(table)
 <Note>
 To read the result into pandas, pass `types_mapper=pd.ArrowDtype`:
 
-```python type:ignore
+```python
+#! table = pyarrow.table({})
 import pandas as pd
 
 df = table.to_pandas(types_mapper=pd.ArrowDtype)
@@ -44,7 +45,8 @@ Without it, pandas converts the columns to NumPy types. It copies the data and t
 
 To read one table without writing SQL, [`client.scan`](/reference/bauplan#bauplan-client-scan) takes a column list and a filter:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
 table = client.scan(
     table="customer_revenue",
     namespace="analytics",
@@ -60,7 +62,8 @@ When many people run the same query, make it a model in a pipeline and query the
 
 `ref` takes the name of a branch or a tag, or a [commit hash](/concepts/catalog-and-branches#commits-tags-and-time-travel):
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
 client.create_tag(tag="revenue-2026-q3", from_ref="main")
 
 q3 = client.query(

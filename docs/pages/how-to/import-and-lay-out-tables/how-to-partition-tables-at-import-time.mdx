@@ -7,7 +7,9 @@ A *managed* table's partitioning is set once at creation, and it speeds up any r
 
 The basic case is a table readers filter by date. Partition it by day of its timestamp column at creation, and every later import writes its files accordingly:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 client.create_table(
     table="events",
     search_uri="s3://my-bucket/raw/events/event_date=2026-09-27/*.parquet",

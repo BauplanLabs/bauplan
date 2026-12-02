@@ -17,7 +17,10 @@ A managed table owns its files. An import reads the source files and writes new 
 4. Bauplan must be the only system that can modify the data.
 5. The source files are subject to an expiration policy.
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
+#! search_uri = "s3://my-bucket/raw/orders/*.parquet"
 # Managed: Bauplan copies the files and owns the copy
 client.create_table(table="orders", search_uri=search_uri, branch=branch, namespace="raw")
 client.import_data(table="orders", search_uri=search_uri, branch=branch, namespace="raw")
@@ -32,7 +35,11 @@ An external table borrows its files. Bauplan copies nothing and the table is eff
 3. The table is a throw-away step, such as staging files that a pipeline reads to build a managed table, as in [how to transform data at import time](/how-to/import-and-lay-out-tables/how-to-transform-data-at-import-time).
 4. The table is rebuilt from scratch from each new source.
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
+#! search_uri = "s3://my-bucket/raw/orders/*.parquet"
+#! metadata_uri = "s3://my-bucket/warehouse/orders/metadata/00001.metadata.json"
 # External from parquet: Bauplan registers the parquet files where they are but manages the metadata layer
 client.create_external_table_from_parquet(
     table="orders_staging",
@@ -44,6 +51,7 @@ client.create_external_table_from_parquet(
 client.create_external_table_from_metadata(
     table="users_staging",
     metadata_json_uri=metadata_uri,
+    namespace="raw",
     branch=branch,
 )
 ```

@@ -26,7 +26,9 @@ Use branches for development, for experiments, and to run pipelines before their
 
 Use namespaces to group related tables, for example `silver` and `marts`, rather than keeping every table in the single default `bauplan` namespace:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 client.create_namespace("marts", branch=branch, if_not_exists=True)
 ```
 

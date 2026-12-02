@@ -39,7 +39,9 @@ The same happens whenever two branches change the same table, for instance two r
 
 When a merge is rejected, do not try to fix the branch. Its tables were computed from a state of `main` that no longer exists, so delete it, create it again from the current `main`, rerun the job, and merge:
 
-```python type:ignore
+```python
+#! client = bauplan.Client()
+#! branch = "alice.dev"
 from bauplan.exceptions import MergeConflictError
 
 try:
