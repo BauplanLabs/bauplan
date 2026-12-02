@@ -52,7 +52,7 @@ Importing the raw files into a managed table that you read only once would store
 
 `models.py` reads the staging table and writes the managed table. Typical work at this step is to extract the nested fields you filter and join on, cast types, derive partition columns, and add columns that exist only in the path.
 
-In this example, each event carries a JSON string `payload`. The model promotes the user and the country out of it, converts the epoch milliseconds to a timestamp, and derives the `event_date` partition column. It overwrites only the partition of the day being loaded, and keeps only the rows of that day.:
+In this example, each event carries a JSON string `payload`. The model promotes the user and the country out of it, converts the epoch milliseconds to a timestamp, and derives the `event_date` partition column. It overwrites only the partition of the day being loaded, and keeps only the rows of that day:
 
 ```python title="models.py"
 from typing import Annotated
