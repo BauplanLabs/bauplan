@@ -1,0 +1,122 @@
+---
+title: "Architecture and deployment"
+description: "How Bauplan splits work between a multi-tenant control plane, a single-tenant data plane and your own object storage, and which deployment models are available."
+---
+
+## Architecture
+
+Bauplan's architecture is organized around three main components: a *multi-tenant* **control plane**, a *single-tenant* **data plane**, and a *customer-owned* **storage layer**.
+
+The **control plane** is Bauplan's central management layer, shared across tenants. It handles metadata, planning, and orchestration. No user data ever reaches this layer. Its main responsibilities are:
+
+- **Code parsing and planning:** Analyzes Python decorators and SQL statements to build a logical DAG of functions and package dependencies.
+- **Metadata resolution:** Uses the Iceberg catalog to determine the exact state of tables, branches, and commits necessary for execution.
+- **Plan compilation:** Generates an optimized physical execution plan, specifying exactly how functions will run and communicate.
+
+The **data plane** executes your functions securely and efficiently within isolated, tenant-specific environments. It comprises:
+
+- **Serverless runtime:** Spins up ephemeral containers for each function invocation, optimized for fast startup and minimal overhead.
+- **Data movement:** Shares data between functions through zero-copy Arrow tables (within hosts) or over high-performance Arrow Flight (across hosts).
+- **Scheduling and caching:** Dynamically schedules functions to maximize resource usage and caches results to accelerate repeated data accesses.
+
+Bauplan interacts directly with **your** existing object storage, ensuring you retain full control of your data. In doing so, it adopts:
+
+- **Open formats:** Uses open standards such as Parquet to store data in your own object storage buckets.
+- **Iceberg tables and branching:** Organizes data into Iceberg tables with Git-like branches, enabling safe experimentation and reliable CI/CD workflows.
+- **Immutable metadata:** Tracks all operations through an Iceberg catalog, ensuring versioning, reproducibility, and full auditability.
+
+The diagram below illustrates the flow from local development to execution and data storage:
+
+```mermaid
+flowchart LR
+    A["<b>Bauplan CLI / SDK</b><br/>(Local)"]
+    B["<b>Control Plane</b><br/>(Multi-tenant)<hr/><ul><li>DAG Planning</li><li>Iceberg Catalog and Branches</li></ul>"]:::accent
+    C["<b>Data Plane</b><br/>(Single-tenant)<hr/><ul><li>Serverless Function Runtime</li><li>Apache Arrow Data Streams</li><li>Caching & Function Schedule</li></ul>"]:::accent
+    E["<b>Object Storage</b><br/>(Parquet, CSV, Avro)"]:::external
+
+    A -->|"code"| B
+    B -->|"execution plan"| C
+    C -.->|"commits"| B
+    C <-->|"data"| E
+```
+
+<DiagramLegend />
+
+## Deployment
+
+The **control plane** is multi-tenant and fully operated by Bauplan. The **data plane** can either be managed by Bauplan on infrastructure dedicated to you, or run in your own cloud account (bring-your-own-cloud).
+
+### Supported clouds
+
+Bauplan runs on the following clouds, with the data plane in the same cloud as the bucket that holds your data:
+
+- **Amazon Web Services**, with data in S3.
+- **Google Cloud**, with data in Cloud Storage.
+
+The same commands, SDK methods, and pipelines work on every supported cloud.
+
+Cloudflare R2 is not a native storage option, but Parquet files in an R2 bucket can be registered as external tables through the [R2 integration](/integrations/warehouses-lakehouses/r2-cloudflare-object-storage), currently in preview.
+
+<Tip>
+[Contact us](https://www.bauplanlabs.com/contact) if you need support for another cloud or object storage service.
+</Tip>
+
+### Managed data plane
+
+In the managed model, Bauplan runs the data plane in a cloud environment dedicated to you and connects it to your own object storage. Your local environment reaches it over a private link. The control plane stays multi-tenant, as in every deployment model.
+
+```mermaid
+flowchart LR
+    A["<b>Your Local Environment</b><br/>(IDE / CLI / SDK)"]
+    F["<b>Control Plane</b><br/>(Bauplan APIs)<hr/><ul><li>Catalog (Iceberg + Git-for-data)</li><li>Auth, scheduling, observability</li><li>Multi-tenant, managed by Bauplan</li></ul>"]:::accent
+
+    subgraph B["Bauplan Managed Cloud<br/>(dedicated to you)"]
+        direction TB
+        D["<b>Data Plane</b><br/>(compute runtime)"]:::accent
+    end
+
+    E["<b>Your Bucket</b><br/>(in your cloud account)"]:::external
+
+    A -->|"code + auth"| F
+    F <--> B
+    A <-->|"data streaming (private link)"| B
+    B <--> E
+```
+
+<DiagramLegend />
+
+Key benefits:
+
+- Fully isolated, SOC2-compliant managed environment.
+- Data stays in your cloud with no egress costs.
+- No infrastructure management required by your team.
+
+### Bring your own cloud
+
+In the BYOC model, the data plane is deployed within your existing VPC, under your control. The control plane stays multi-tenant and operated by Bauplan, and only code and metadata travel between the two.
+
+```mermaid
+flowchart LR
+    A["<b>Your Local Environment</b><br/>(IDE / CLI / SDK)"]
+
+    A -->|"auth + data streaming"| B
+
+    subgraph B["Your Cloud (BYOC VPC)<br/>(all compute runs here)"]
+        direction TB
+        C["<b>Data Plane</b><br/>(compute runtime)"]:::accent
+        E["<b>Object Storage</b><br/>(your bucket)"]:::external
+        C --> E
+    end
+
+    B <-->|"code + metadata"| F
+
+    F["<b>Bauplan APIs</b><br/>(Control Plane)<hr/><ul><li>Catalog (Iceberg + Git-for-data)</li><li>Auth, scheduling, observability</li><li>Multi-tenant, managed by Bauplan</li></ul>"]:::accent
+```
+
+<DiagramLegend />
+
+Key benefits:
+
+- Maximum security and control within your infrastructure.
+- No external data traffic, fully private and compliant.
+- Efficient, with zero data transfer costs to external networks.
