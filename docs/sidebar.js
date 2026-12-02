@@ -15,7 +15,7 @@ export default {
     },
     {
       type: "category",
-      label: "Core Concepts",
+      label: "Concepts",
       collapsed: false,
       items: [
         "concepts/catalog-and-branches",
