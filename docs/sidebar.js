@@ -6,7 +6,7 @@ export default {
     {
       type: "category",
       label: "Learn Bauplan",
-      collapsed: true,
+      collapsed: false,
       items: [
         "learn/install-bauplan",
         "learn/set-up-your-agent",
@@ -15,8 +15,20 @@ export default {
     },
     {
       type: "category",
+      label: "Core Concepts",
+      collapsed: false,
+      items: [
+        "concepts/catalog-and-branches",
+        "concepts/tables",
+        "concepts/semantics",
+        "concepts/pipelines",
+        "concepts/architecture",
+      ],
+    },
+    {
+      type: "category",
       label: "How-to guides",
-      collapsed: true,
+      collapsed: false,
       items: [
         {
           type: "category",
@@ -111,18 +123,6 @@ export default {
             "how-to/performance/how-to-run-jobs-concurrently",
           ],
         },
-      ],
-    },
-    {
-      type: "category",
-      label: "Core Concepts",
-      collapsed: true,
-      items: [
-        "concepts/catalog-and-branches",
-        "concepts/tables",
-        "concepts/semantics",
-        "concepts/pipelines",
-        "concepts/architecture",
       ],
     },
     {
