@@ -90,7 +90,7 @@ function clearGroups(diagram) {
   }
 }
 
-export function DiagramLegend({ items = Object.keys(ITEMS) }) {
+export function DiagramLegend({ items = ["default", "accent", "external"] }) {
   const ref = useRef(null);
   const [hovered, setHovered] = useState(null);
   const [pinned, setPinned] = useState(null);
