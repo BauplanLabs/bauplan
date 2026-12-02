@@ -121,7 +121,7 @@ manifest = json.loads(boto3.client("s3").get_object(Bucket="my-bucket", Key=mani
 
 client = bauplan.Client()
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-branch = f"{client.info().user.username}.import-analytics-prod-{stamp}"
+branch = f"{client.info().user.username}.analytics-ingestion-prod-{stamp}"
 client.create_branch(branch=branch, from_ref="main", if_not_exists=False)
 client.create_namespace(namespace="analytics", branch=branch, if_not_exists=True)
 
@@ -190,7 +190,7 @@ The staging table must have a different name from the target table. Otherwise th
 #! branch = "alice.dev"
 #! manifest = {"start": "2026-11-23", "end": "2026-11-26"}
 run = client.run(
-    project_dir="pipelines/analytics_ingestion",
+    project_dir="analytics_ingestion",
     ref=branch,
     namespace="analytics",
     parameters={"start_date": manifest["start"], "end_date": manifest["end"]},

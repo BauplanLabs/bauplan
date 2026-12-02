@@ -42,7 +42,7 @@ import bauplan
 
 client = bauplan.Client()
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-branch = f"{client.info().user.username}.register-orders-prod-{stamp}"
+branch = f"{client.info().user.username}.orders-registration-prod-{stamp}"
 client.create_branch(branch=branch, from_ref="main")
 
 client.create_external_table_from_metadata(

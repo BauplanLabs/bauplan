@@ -55,7 +55,7 @@ def main(
 
     # A new branch per run, so that main changes only once every pipeline has succeeded
     stamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
-    branch = f"{client.info().user.username}.transformation-{env}-{stamp}"
+    branch = f"{client.info().user.username}.{namespace}-transformation-{env}-{stamp}"
     client.create_branch(branch=branch, from_ref=base_branch)
     client.create_namespace(namespace=namespace, branch=branch, if_not_exists=True)
 

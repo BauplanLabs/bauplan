@@ -35,7 +35,7 @@ import bauplan
 
 client = bauplan.Client()
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-branch = f"{client.info().user.username}.cdc-orders-prod-{stamp}"
+branch = f"{client.info().user.username}.orders-cdc-prod-{stamp}"
 client.create_branch(branch=branch, from_ref="main")
 
 uri = "s3://my-bucket/cdc/app_db/orders/*.parquet"

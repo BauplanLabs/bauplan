@@ -12,7 +12,7 @@ Removing or retyping a column takes a deliberate step called a **migration**, as
 | A column is added | Nothing, the next append operation adds it |
 | A column is removed | Run a migration, as shown on this page |
 | A column changes type | Run a migration with the same steps |
-| The structure of a nested column changes | Nothing, if the column is stored as `string`; see [how to control types at import](/how-to/import-and-lay-out-tables/control-types-at-import) |
+| The structure of a nested column changes | Nothing, if the column is stored as `string`; see [extract only the nested fields you need](/how-to/import-and-lay-out-tables/transform-data-at-import-time#extract-only-the-nested-fields-you-need) |
 
 A nested column stored as `struct` turns every field added, renamed or retyped upstream into a migration, while a `string` column absorbs these changes and only the pipelines that parse it need to follow them.
 
@@ -147,7 +147,7 @@ def run_project(client: bauplan.Client, project: str, branch: str) -> None:
     """Run one of the two projects on the working branch, and stop the migration if it does not succeed"""
     state = client.run(str(MIGRATION_DIR / project), ref=branch, namespace=NAMESPACE)
 
-    if str(state.job_status).lower() != "success":
+    if state.job_status != "SUCCESS":
         raise RuntimeError(f"{project} failed in job {state.job_id}: {state.error}")
 
 

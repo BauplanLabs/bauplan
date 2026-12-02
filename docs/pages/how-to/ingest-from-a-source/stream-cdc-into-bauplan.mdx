@@ -18,8 +18,8 @@ The provider writes to one data branch per source. Never point it at `main`, whi
 Create the branch and the [namespace](/concepts/tables#namespaces) with the service user's credentials. The namespace must exist on the branch before the provider writes:
 
 ```sh title="Branch and namespace"
-bauplan branch create <service_user>.ingestion-app_db --from-ref main
-bauplan namespace create app_db --branch <service_user>.ingestion-app_db
+bauplan branch create <service_user>.app_db-ingestion-prod --from-ref main
+bauplan namespace create app_db --branch <service_user>.app_db-ingestion-prod
 ```
 
 ## Point the provider at the branch
@@ -33,7 +33,7 @@ Configure the provider with the Iceberg REST catalog URL of the ingestion branch
 | Namespace | `app_db` |
 | Base location | Your Bauplan warehouse location, for example `s3://<bucket>/iceberg` |
 
-Replace `<branch>` with the ingestion branch, for example `<service_user>.ingestion-app_db`. The branch in the catalog URL makes the provider write to your ingestion branch and not to `main`. Check that every table the provider writes lands in the `app_db` namespace. Wait until the tables appear on the ingestion branch before writing audits against them.
+Replace `<branch>` with the ingestion branch, for example `<service_user>.app_db-ingestion-prod`. The branch in the catalog URL makes the provider write to your ingestion branch and not to `main`. Check that every table the provider writes lands in the `app_db` namespace. Wait until the tables appear on the ingestion branch before writing audits against them.
 
 The provider writes the data files with its own compute, and needs write access to the bucket.
 
@@ -109,7 +109,7 @@ from datetime import datetime, timezone
 import bauplan
 
 client = bauplan.Client()
-ingestion_commit = client.get_branch("<service_user>.ingestion-app_db").hash
+ingestion_commit = client.get_branch("<service_user>.app_db-ingestion-prod").hash
 
 audit = client.run(
     project_dir="audits/app_db",
@@ -143,7 +143,7 @@ changed_tables = [
 ]
 
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-publish = f"{client.info().user.username}.publish-app_db-prod-{stamp}"
+publish = f"{client.info().user.username}.app_db-publish-prod-{stamp}"
 client.create_branch(branch=publish, from_ref=main_commit)
 client.create_namespace(namespace="app_db", branch=publish, if_not_exists=True)
 try:

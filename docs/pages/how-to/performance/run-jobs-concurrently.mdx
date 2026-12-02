@@ -44,7 +44,7 @@ def run_and_wait(project_dir: str) -> None:
 
 
 with ThreadPoolExecutor(max_workers=MAX_CONCURRENT_RUNS) as pool:
-    # The fifth run starts only when one of the first four has ended
+    # A run beyond MAX_CONCURRENT_RUNS starts only when an earlier one has ended
     futures = [pool.submit(run_and_wait, project) for project in PROJECTS]
 
 # result() raises the error of a failed run, if any

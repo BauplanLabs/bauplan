@@ -44,7 +44,7 @@ flowchart LR
   end
 ```
 
-In the first case `clean_orders` is never written, and `daily_revenue` is published only if both models succeed. In the second, `clean_orders` is written to the branch and read back, and a failure of the second project leaves it on the branch without `daily_revenue`.
+With one project, `clean_orders` is never written, and `daily_revenue` is published only if both models succeed. With two projects, `clean_orders` is written to the branch and read back, and a failure of the second project leaves it on the branch without `daily_revenue`.
 
 ## Split independent chains into separate projects
 

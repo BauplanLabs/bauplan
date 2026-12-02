@@ -191,7 +191,7 @@ Generate an **Access Key ID** (`<AWS_ACCESS_KEY_ID>`) and a **Secret Access Key*
 ## Step 4. Configure Bauplan
 {/* vale Google.Headings = YES */}
 
-We recommend having Estuary write data not on the `main` branch, but on a separate _ingestion_ branch. In this way, only the data passing quality checks (in the form, for instance, of [expectations](https://docs.bauplanlabs.com/concepts/expectations)) will be eventually merged to `main`. We suggest having one such branch _per_ data source.
+We recommend having Estuary write data not on the `main` branch, but on a separate _ingestion_ branch. In this way, only the data passing quality checks (in the form, for instance, of [expectations](/how-to/build-pipelines/add-expectations-to-a-pipeline)) will be eventually merged to `main`. We suggest having one such branch _per_ data source.
 
 Create a source-specific branch from `main` with
 ```sh

@@ -35,7 +35,7 @@ The run writes its tables to this branch only, so `main` doesn't change until yo
 
 ## Audit with checks that fail the run
 
-The audit is not a separate step that runs after the write but is part of the pipeline. Put [expectations](/concepts/pipelines#expectations) next to the models they check, and an [output schema](/concepts/semantics#schemas) in the return annotation of each model. An expectation runs right after the model it checks, and the first one to fail fails the run. A model that returns columns or types other than the declared ones fails the run with `bauplan.ModelOutputContractError` before anything is materialized.
+The audit is not a separate step that runs after the write but is part of the pipeline. Put [expectations](/concepts/pipelines#expectations) next to the models they check, and an [output schema](/concepts/semantics#schemas) in the return annotation of each model. An expectation runs right after the model it checks, and the first one to fail fails the run. A model that returns columns or types other than the declared ones fails the run before anything is materialized.
 
 A run is [atomic](/concepts/catalog-and-branches#transactional-branches): when it fails, none of its writes reach the branch, and the branch keeps the data it had before the run. What is left for the job to do is read the state the run returned:
 

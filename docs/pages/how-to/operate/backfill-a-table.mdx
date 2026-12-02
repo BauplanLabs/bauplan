@@ -165,7 +165,7 @@ def publish_interval(client: bauplan.Client, start: date, end: date) -> None:
             state = client.run(project, ref=branch, namespace=NAMESPACE, parameters=parameters)
 
             # A failed run fails the same way on any branch
-            if str(state.job_status).lower() != "success":
+            if state.job_status != "SUCCESS":
                 raise RuntimeError(f"{project} failed on {branch} in job {state.job_id}: {state.error}")
 
         # The runs can outlast the safe minutes, so check again before merging

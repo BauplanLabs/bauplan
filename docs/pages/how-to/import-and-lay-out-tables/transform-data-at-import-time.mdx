@@ -29,7 +29,7 @@ import bauplan
 
 client = bauplan.Client()
 stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-branch = f"{client.info().user.username}.ingest-events-{stamp}"
+branch = f"{client.info().user.username}.events-ingestion-prod-{stamp}"
 client.create_branch(branch=branch, from_ref="main")
 client.create_namespace(namespace="raw", branch=branch, if_not_exists=True)
 
@@ -106,7 +106,7 @@ def events(
 
 The filter on `event_date` drops late events from the previous day found in this day's files. They fall outside the overwrite filter, and would be appended again on every rerun. To keep them, rewrite an overlapping window of days instead, as in [how to run incremental workloads](/how-to/performance/run-incremental-workloads).
 
-Declare `load_date` under `parameters` in `bauplan_project.yaml`, as shown in [how to write a pipeline](/how-to/build-pipelines/write-a-pipeline).
+Declare `load_date` under `parameters` in `bauplan_project.yaml`, as shown in [how to parametrize a pipeline](/how-to/build-pipelines/parametrize-a-pipeline).
 
 The staging table and the target table must have different names. Otherwise the pipeline reads its own output.
 
