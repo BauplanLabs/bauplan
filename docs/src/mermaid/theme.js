@@ -208,6 +208,23 @@ ${[0, 1, 2]
     stroke-linecap: round;
   }
 
+  /* Gantt charts */
+  rect.section { fill: transparent; stroke: none; }
+  rect.section0, rect.section2 { fill: var(--diagram-group-bg); }
+  rect.task {
+    fill: var(--diagram-node-bg);
+    stroke: var(--diagram-node-border);
+    stroke-width: 1px;
+    rx: 6px;
+    ry: 6px;
+  }
+  text.taskText { fill: var(--diagram-text); font-size: 14px; }
+  text.sectionTitle { fill: var(--diagram-text); font-size: 14px; font-weight: 600; }
+  g.tick text { fill: var(--diagram-text-muted); font-size: 13px; }
+  g.tick line { stroke: var(--diagram-group-border); opacity: 0.4; }
+  path.domain { stroke: none; }
+  g.today { display: none; }
+
   /* Sequence diagrams: participants as nodes, notes as groups */
   rect.actor {
     fill: var(--diagram-node-bg);
