@@ -1,0 +1,212 @@
+---
+title: "Your first workflow"
+description: "Get started with Bauplan. Import a parquet file into a table on a data branch, run a pipeline on it, merge, and query the result."
+---
+
+## Prerequisites
+
+- Python 3.11 or higher.
+- [Install Bauplan](/learn/install-bauplan).
+
+<CollapsibleTip summary="Rather get started with an AI agent?">
+See [Set up your agent](/learn/set-up-your-agent) to install the Bauplan
+Skills, or for the other ways to connect an assistant to your lakehouse.
+</CollapsibleTip>
+
+## Put your data in place
+
+{/* MOCK: NYC TLC yellow taxi trips, January 2024. Swap once the dataset is picked; TODO real bucket/URI. */}
+
+This page uses one month of New York City yellow taxi trips: about 3 million rows, one per trip, with pickup and drop-off times, distance and fare. The data is a single parquet file in a bucket that the Bauplan sandbox can already read:
+
+```text
+s3://<BUCKET>/nyc-taxi/yellow_tripdata_2024-01.parquet
+```
+
+To use your own data instead, upload your parquet files to an S3 bucket Bauplan can read and use that path in the steps below.
+
+## Create a branch
+
+Create a new [data branch](/concepts/catalog-and-branches#data-branches) and switch to it:
+
+```sh
+bauplan checkout -b <YOUR_USERNAME>.first_workflow
+```
+
+Everything you do from here on happens on this branch: `main` stays untouched until you merge.
+
+## Create a table
+
+Create a table from the schema of the parquet file, then import its rows into it:
+
+```sh
+bauplan table create yellow_trips --search-uri s3://<BUCKET>/nyc-taxi/yellow_tripdata_2024-01.parquet
+bauplan table import yellow_trips --search-uri s3://<BUCKET>/nyc-taxi/yellow_tripdata_2024-01.parquet
+```
+
+Check the columns and types Bauplan inferred:
+
+```sh
+bauplan table get yellow_trips
+```
+
+You should see columns such as `tpep_pickup_datetime`, `trip_distance` and `fare_amount`. The pipeline below uses those three.
+
+## Run a pipeline
+
+Run `bauplan init` to generate a ready-to-run project:
+
+```sh
+bauplan init
+```
+
+This creates three files:
+
+- **`bauplan_project.yaml`** - project metadata (id and name), this is also the place where secrets and [parameters](/reference/cli#bauplan-parameter) are stored.
+- **`models.py`** - the pipeline: one [model](/concepts/models) and one [expectation](/concepts/expectations) that validates its output.
+- **`pyproject.toml`** - Python dependencies, which in this case is just bauplan itself.
+
+The generated `models.py` works on a sample table. Replace its content with a pipeline on `yellow_trips`:
+
+{/* TODO: check the timestamp type of the real file (TimestampMicro vs TimestampNano) and that the out-of-month pickup dates are still there. */}
+
+```python
+import datetime
+from typing import Annotated
+
+import bauplan
+import pyarrow
+
+
+class Trips(bauplan.TableSchema):
+    """The columns of yellow_trips that the pipeline reads."""
+
+    tpep_pickup_datetime: Annotated[
+        bauplan.TimestampMicro | None,
+        bauplan.TableField(doc="When the meter was engaged."),
+    ]
+    trip_distance: Annotated[
+        bauplan.Float64 | None,
+        bauplan.TableField(doc="Trip distance in miles, as reported by the taximeter."),
+    ]
+    fare_amount: Annotated[
+        bauplan.Float64 | None,
+        bauplan.TableField(doc="Time-and-distance fare in USD, before taxes, tolls and tips."),
+    ]
+
+
+class DailyTrips(bauplan.TableSchema):
+    """Number of trips and average fare per pickup day."""
+
+    pickup_date: Annotated[
+        bauplan.Date32,
+        bauplan.TableField(doc="Day of pickup.", lineage=Trips["tpep_pickup_datetime"]),
+    ]
+    trips: Annotated[
+        bauplan.Int64,
+        bauplan.TableField(doc="Number of trips picked up that day."),
+    ]
+    avg_fare: Annotated[
+        bauplan.Float64 | None,
+        bauplan.TableField(doc="Average fare in USD.", lineage=Trips["fare_amount"]),
+    ]
+
+
+@bauplan.model(materialization_strategy="REPLACE")
+@bauplan.python("3.12", pip={"polars": "2.2.0"})
+def daily_trips(
+    trips: Annotated[
+        pyarrow.Table,
+        bauplan.Model(
+            "yellow_trips",
+            projection_schema=Trips,
+            filter="trip_distance > 0",
+        ),
+    ],
+) -> Annotated[pyarrow.Table, DailyTrips]:
+    """Counts trips and averages the fare for each pickup day."""
+    import polars as pl
+
+    return (
+        pl.DataFrame(trips)
+        .group_by(pl.col("tpep_pickup_datetime").dt.date().alias("pickup_date"))
+        .agg(
+            pl.len().cast(pl.Int64).alias("trips"),
+            pl.col("fare_amount").mean().alias("avg_fare"),
+        )
+        .sort("pickup_date")
+        .to_arrow()
+    )
+
+
+@bauplan.expectation()
+@bauplan.python("3.12", pip={"polars": "2.2.0"})
+def test_pickup_dates_in_january(
+    data: Annotated[pyarrow.Table, bauplan.Model("daily_trips")],
+) -> bool:
+    """The file covers January 2024, so every pickup day must fall in it."""
+    import polars as pl
+
+    pickup_date = pl.DataFrame(data)["pickup_date"]
+    in_january = pickup_date.is_between(
+        datetime.date(2024, 1, 1), datetime.date(2024, 1, 31)
+    )
+    return bool(in_january.all())
+```
+
+`daily_trips` is a model: it reads three columns of `yellow_trips`, skips trips with no distance, and counts trips and averages the fare for each pickup day. `materialization_strategy="REPLACE"` tells Bauplan to write the output to your branch as a table, replacing it on every run.
+
+`test_pickup_dates_in_january` is an expectation: a data quality check that runs on the model's output before anything is written. The file is for January 2024, so it checks that every pickup day falls in that month.
+
+Run the pipeline:
+
+```sh
+bauplan run
+```
+
+The run fails because the expectation returns `False`. Real-world data is messy: this file has a handful of trips with pickup dates outside January 2024, some of them years off. Because the check failed, the run stopped and nothing was written, so `daily_trips` does not exist on your branch:
+
+```sh
+bauplan table get daily_trips
+```
+
+Fix the model by keeping only January pickups. Change its `filter`:
+
+```python type:ignore
+filter="trip_distance > 0 AND tpep_pickup_datetime >= '2024-01-01' AND tpep_pickup_datetime < '2024-02-01'",
+```
+
+Run the pipeline again:
+
+```sh
+bauplan run
+```
+
+This time the expectation passes and `daily_trips` is written to your branch.
+
+## Merge
+
+The output table exists on your branch only. Ask for it on `main` and Bauplan reports that the table is not found:
+
+```sh
+bauplan table get daily_trips --ref main
+```
+
+Switch to `main` and merge your branch into it:
+
+```sh
+bauplan checkout main
+bauplan branch merge <YOUR_USERNAME>.first_workflow
+```
+
+## Query the result
+
+`daily_trips` is now on `main`. Query it:
+
+```sh
+bauplan query "SELECT * FROM daily_trips"
+```
+
+You should see one row per day of January 2024, with the number of trips and the average fare. Congratulations - you've imported data, built a pipeline that catches bad data, and published the result to `main`.
+
+{/* TODO: Add link to complete bauplan project and relevant How-tos */}
