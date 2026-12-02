@@ -29,11 +29,9 @@ When the same code is used by many projects and it can be made public, publish i
 @bauplan.python("3.13", pip={"shared-utils": "1.2.0"})
 ```
 
-:::warning
-
+<Warning>
 Models install their packages from the public Python Package Index, and there is no setting that points them at a private registry (yet). Code that cannot be published needs to be copied into each project.
-
-:::
+</Warning>
 
 ## Related
 
