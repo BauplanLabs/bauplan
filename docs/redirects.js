@@ -14,7 +14,7 @@ const redirects = [
     to: "/concepts/semantics",
   },
   { from: "/guides/detached_runs", to: "/reference/bauplan" },
-  { from: "/guides/import_data", to: "/learn/install-bauplan" },
+  { from: "/guides/import_data", to: "/how-to/ingest-from-a-source" },
   { from: "/guides/parameters", to: "/how-to/build-pipelines/how-to-parametrize-a-pipeline" },
   { from: "/guides/partitioning", to: "/concepts/tables#file-layout-and-partitioning" },
   {
@@ -82,9 +82,9 @@ const redirects = [
   // Tutorial pages moved to the Learn section
   { from: "/tutorial/installation", to: "/learn/install-bauplan" },
   { from: "/tutorial/connect-your-agent", to: "/learn/set-up-your-agent" },
-  { from: "/tutorial/quick-start", to: "/learn/install-bauplan" },
-  { from: "/tutorial/data-branches", to: "/learn/install-bauplan" },
-  { from: "/tutorial/import", to: "/learn/install-bauplan" },
+  { from: "/tutorial/quick-start", to: "/learn/your-first-workflow" },
+  { from: "/tutorial/data-branches", to: "/learn/your-first-workflow" },
+  { from: "/tutorial/import", to: "/how-to/ingest-from-a-source" },
   { from: "/tutorial/s3-permissions", to: "/learn/install-bauplan" },
   // Sections replaced by the How-to guides
   { from: "/overview", to: "/concepts/architecture" },
@@ -107,7 +107,7 @@ const redirects = [
 
   // Legacy tutorial paths
   { from: "/tutorial/03_pipelines", to: "/concepts/pipelines" },
-  { from: "/tutorial/04_import", to: "/learn/install-bauplan" },
+  { from: "/tutorial/04_import", to: "/how-to/ingest-from-a-source" },
   { from: "/tutorial/pipelines", to: "/concepts/pipelines" },
 
   // Legacy git_for_data paths
@@ -138,8 +138,8 @@ const redirects = [
   { from: "/concepts/semantic-annotations", to: "/concepts/semantics" },
 
   // Underscore-to-dash redirects (old URLs -> new URLs)
-  { from: "/tutorial/quick_start", to: "/learn/install-bauplan" },
-  { from: "/tutorial/data_branches", to: "/learn/install-bauplan" },
+  { from: "/tutorial/quick_start", to: "/learn/your-first-workflow" },
+  { from: "/tutorial/data_branches", to: "/learn/your-first-workflow" },
   { from: "/tutorial/s3_permissions", to: "/learn/install-bauplan" },
   { from: "/overview/execution_model", to: "/concepts/pipelines#execution-model" },
   {
