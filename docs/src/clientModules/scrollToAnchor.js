@@ -9,8 +9,19 @@
  * updates the hash; navigating to a hash selects the tab and scrolls.
  */
 
+// Back/Forward keeps the browser's restored scroll position. This listener is
+// registered before the router's, so it runs before onRouteDidUpdate.
+let fromHistory = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    fromHistory = true;
+  });
+}
+
 export function onRouteDidUpdate({ location }) {
-  if (!location.hash) return;
+  const isBackOrForward = fromHistory;
+  fromHistory = false;
+  if (!location.hash || isBackOrForward) return;
 
   const raw = decodeURIComponent(location.hash.slice(1));
   const eqIndex = raw.indexOf('=');
@@ -72,12 +83,9 @@ export function onRouteUpdate() {
     const tab = e.target.closest("[role='tab']");
     if (!tab) return;
 
-    const wrapper = tab.closest('div[id]');
-    if (!wrapper) return;
-
-    // Only act on wrappers that directly contain a .tabs-container
-    const tabsContainer = wrapper.querySelector('.tabs-container');
-    if (!tabsContainer) return;
+    // Only act when this tab group sits directly in a div[id] wrapper.
+    const wrapper = tab.closest('.tabs-container')?.parentElement;
+    if (!wrapper?.matches('div[id]')) return;
 
     // Get the tab value from text content (Docusaurus doesn't expose value in DOM)
     const tabList = tab.closest("[role='tablist']");
