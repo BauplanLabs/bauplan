@@ -253,6 +253,10 @@ ${[0, 1, 2]
     visibility: hidden;
   }
 
+  g.node.highlight rect, g.node.highlight polygon {
+    stroke: var(--diagram-text);
+    stroke-width: 2px;
+  }
 `;
 
 export { themeCSS };
