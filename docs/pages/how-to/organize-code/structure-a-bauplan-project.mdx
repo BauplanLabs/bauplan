@@ -75,11 +75,9 @@ flowchart TB
 
 With separate projects, a failure in `users` does not stop `sales` from being published, and your orchestrator retries only `users`.
 
-:::note
-
+<Note>
 Parallelism across projects is not automatic. To run several projects at the same time, launch them yourself, for example from a thread pool with one project per thread; see [how to run jobs concurrently](/how-to/performance/run-jobs-concurrently).
-
-:::
+</Note>
 
 ## Group projects by layer or by area
 

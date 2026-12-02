@@ -36,9 +36,9 @@ To keep the branch of a failed run, delete it only on success, and let the [sche
 
 ## Prune transactional branches on a schedule
 
-:::warning
-  Pruning the branches of other users requires the admin role.
-:::
+<Warning>
+Pruning the branches of other users requires the admin role.
+</Warning>
 
 Keep a transactional branch only as long as you need it to inspect the partial state of a failed job, as in [how to debug a failed pipeline](/how-to/operate/debug-a-failed-pipeline), then delete it. Transactional branches are named after the branch the job ran against, followed by `-bpln-tx-<job type>-<timestamp>-<job id>`, for example `-bpln-tx-run-...` for a pipeline run. The [find transactional branches](https://github.com/BauplanLabs/bauplan/blob/main/examples/utils/01_find_transactional_branches/main.py) script lists them, and the [prune transactional branches](https://github.com/BauplanLabs/bauplan/blob/main/examples/utils/02_prune_transactional_branches/main.py) script deletes them, for instance every night.
 
