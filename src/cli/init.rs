@@ -75,14 +75,14 @@ pub(crate) fn handle(args: InitArgs) -> anyhow::Result<()> {
     // [project]
     // name = "my_project"
     // version = "0.1.0"
-    // requires-python = "~=3.12"
-    // dependencies = ["bauplan=~x.x.x"]
+    // requires-python = ">=3.11,<3.15"
+    // dependencies = ["bauplan~=x.x.x"]
     //
     // [dependency-groups]
     // dev = [
-    //     "ruff>=0.15,<0.16",
-    //     "ty>=0.0.48",
-    //     "polars>=1"
+    //     "ruff~=0.17.6",
+    //     "ty~=1.0.0",
+    //     "polars~=2.2.0"
     // ]
     let bauplan_version = concat!("bauplan~=", env!("CARGO_PKG_VERSION")).into();
 
@@ -92,7 +92,7 @@ pub(crate) fn handle(args: InitArgs) -> anyhow::Result<()> {
     project.insert("version".into(), toml::Value::String("0.1.0".into()));
     project.insert(
         "requires-python".into(),
-        toml::Value::String("~=3.13.15".into()),
+        toml::Value::String(">=3.11,<3.15".into()),
     );
     project.insert(
         "dependencies".into(),
@@ -103,9 +103,9 @@ pub(crate) fn handle(args: InitArgs) -> anyhow::Result<()> {
     dependency_groups.insert(
         "dev".into(),
         toml::Value::Array(vec![
-            toml::Value::String("ruff>=0.16.4".into()),
-            toml::Value::String("ty>=0.0.75".into()),
-            toml::Value::String("polars>=1".into()),
+            toml::Value::String("ruff~=0.17.6".into()),
+            toml::Value::String("ty~=1.0.0".into()),
+            toml::Value::String("polars~=2.2.0".into()),
         ]),
     );
 

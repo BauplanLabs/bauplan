@@ -28,7 +28,7 @@ class TripTimingColumns(TableSchema):
 # Expectations are identified by a special decorator.
 @bauplan.expectation()
 # You can use this to specify the python version used during execution.
-@bauplan.python("3.11")
+@bauplan.python("3.13")
 def test_on_scene_not_before_request(
     data: Annotated[
         pa.Table,

@@ -152,7 +152,7 @@ class SurvivalRateSchema(bauplan.TableSchema):
 
 
 @bauplan.model()
-@bauplan.python("3.12", pip={"polars": "1.37"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def survival_rate_by_age(
     passengers: Annotated[
         pyarrow.Table,
@@ -196,7 +196,7 @@ class PassengerAgeGroup(bauplan.TableSchema):
 
 
 @bauplan.expectation()
-@bauplan.python("3.12")
+@bauplan.python("3.13")
 def test_age(
     data: Annotated[
         pyarrow.Table,
@@ -218,14 +218,14 @@ Bauplan itself, plus a linter, a type checker and polars for local development.
 [project]
 name = "first_workflow"
 version = "0.1.0"
-requires-python = "~=3.13.15"
+requires-python = ">=3.11,<3.15"
 dependencies = ["bauplan~=0.3.7"]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.16.4",
-    "ty>=0.0.75",
-    "polars>=1",
+    "ruff~=0.17.6",
+    "ty~=1.0.0",
+    "polars~=2.2.0",
 ]
 ```
 
@@ -243,7 +243,7 @@ Bauplan will run your code (remotely, on the cloud) and verify that the output t
 # Add a materialization strategy to write the table.
 # "REPLACE" will overwrite any existing table with that name.
 @bauplan.model(materialization_strategy="REPLACE")
-@bauplan.python("3.12", pip={"polars": "1.37"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def survival_rate_by_age(...)
 ```
 
@@ -263,7 +263,7 @@ The `survival_rate_by_age` model reads `titanic` with `filter="Age IS NOT NULL"`
 ...
 
 @bauplan.expectation()
-@bauplan.python("3.12")
+@bauplan.python("3.13")
 def test_age_not_null(
     data: Annotated[
         pyarrow.Table,

@@ -30,7 +30,7 @@ import pyarrow as pa
 
 
 @bauplan.model()
-@bauplan.python("3.12")
+@bauplan.python("3.13")
 def clean_orders(
     orders: Annotated[pa.Table, bauplan.Model("raw.orders")],
 ) -> pa.Table:

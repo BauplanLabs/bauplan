@@ -51,7 +51,7 @@ class CustomerRevenue(bauplan.TableSchema):
 
 
 @bauplan.model(materialization_strategy="REPLACE")
-@bauplan.python("3.13", pip={"polars": "2.0.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def customer_revenue(
     orders: Annotated[pa.Table, bauplan.Model("sales.orders")],
 ) -> Annotated[pa.Table, CustomerRevenue]:
@@ -134,7 +134,7 @@ class DailyActiveUsers(bauplan.TableSchema):
     # Deletes the days of the window, passed as run parameters
     overwrite_filter="event_date >= $start_date AND event_date < $end_date",
 )
-@bauplan.python("3.13", pip={"polars": "2.0.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def daily_active_users(
     events: Annotated[
         pa.Table,

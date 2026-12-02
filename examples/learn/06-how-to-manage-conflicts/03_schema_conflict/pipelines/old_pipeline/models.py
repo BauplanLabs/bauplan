@@ -32,7 +32,7 @@ class AverageFareSchema(TableSchema):
     Fare: bauplan.Any
 
 
-@bauplan.python("3.12", pip={"polars": "2.0.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 @bauplan.model(materialization_strategy="REPLACE")
 def workshop_average_fares(
     data: Annotated[
@@ -65,7 +65,7 @@ class FareOnly(TableSchema):
 
 # The schema leaves the decimal type unpinned, so this expectation checks precision
 @bauplan.expectation()
-@bauplan.python("3.12")
+@bauplan.python("3.13")
 def test_fare_fits_precision(
     data: Annotated[
         pa.Table,

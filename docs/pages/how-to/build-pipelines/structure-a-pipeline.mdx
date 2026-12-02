@@ -18,7 +18,7 @@ flowchart LR
 #! import pyarrow as pa
 #! class MonthlyBilling(bauplan.TableSchema): ...
 @bauplan.model(materialization_strategy="REPLACE")
-@bauplan.python("3.13", pip={"polars": "2.1.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def monthly_billing(
     # No projection: every column of both tables is loaded
     transactions: Annotated[pa.Table, bauplan.Model("raw.transactions")],
@@ -110,7 +110,7 @@ class MonthlyBilling(bauplan.TableSchema):
 
 # Step 1: clean the transactions
 @bauplan.model()
-@bauplan.python("3.13", pip={"polars": "2.1.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def transactions_clean(
     transactions: Annotated[pa.Table, bauplan.Model("raw.transactions", projection_schema=TransactionColumns)],
 ) -> Annotated[pa.Table, TransactionColumns]:
@@ -121,7 +121,7 @@ def transactions_clean(
 
 # Step 2: clean the accounts, independent of step 1, so the two run in parallel
 @bauplan.model()
-@bauplan.python("3.13", pip={"polars": "2.1.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def accounts_clean(
     accounts: Annotated[pa.Table, bauplan.Model("raw.accounts", projection_schema=AccountColumns)],
 ) -> Annotated[pa.Table, AccountColumns]:
@@ -132,7 +132,7 @@ def accounts_clean(
 
 # Step 3: join
 @bauplan.model()
-@bauplan.python("3.13", pip={"polars": "2.1.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def billing_lines(
     transactions: Annotated[pa.Table, bauplan.Model("transactions_clean")],
     accounts: Annotated[pa.Table, bauplan.Model("accounts_clean")],
@@ -144,7 +144,7 @@ def billing_lines(
 
 # Step 4: aggregate, and the only materialized model, since it is the output consumers read
 @bauplan.model(materialization_strategy="REPLACE")
-@bauplan.python("3.13", pip={"polars": "2.1.0"})
+@bauplan.python("3.13", pip={"polars": "2.2.0"})
 def monthly_billing(
     lines: Annotated[pa.Table, bauplan.Model("billing_lines")],
 ) -> Annotated[pa.Table, MonthlyBilling]:

@@ -132,7 +132,7 @@ class PassengerKeys(bauplan.TableSchema):
 
 
 @bauplan.expectation()
-@bauplan.python("3.11")
+@bauplan.python("3.13")
 def test_titanic_passengers(
     data: Annotated[
         pyarrow.Table,
