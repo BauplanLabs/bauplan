@@ -32,8 +32,8 @@ url.workspace = true
 uuid.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-arrow = "59"
-arrow-ipc = { version = "59", features = ["zstd"] }
+arrow = "60"
+arrow-ipc = { version = "60", features = ["zstd"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
