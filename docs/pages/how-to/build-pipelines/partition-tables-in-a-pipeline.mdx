@@ -6,7 +6,7 @@ description: "Partition materialized outputs on the columns consumers filter on,
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Partitioning a table can help with speeding up reads significantly by allowing queries to skip entire files. The main tradeoff is that you should avoid creating too many small files, corresponding with too granular partitions. See [File layout and partitioning](/concepts/tables#file-layout-and-partitioning) for more details.
+Partitioning a table speeds up reads by letting queries skip entire files. The main tradeoff is that you should avoid creating too many small files, corresponding with too granular partitions. See [File layout and partitioning](/concepts/tables#file-layout-and-partitioning) for more details.
 
 This guide walks you through setting a partition on a Model created in a pipeline.
 
