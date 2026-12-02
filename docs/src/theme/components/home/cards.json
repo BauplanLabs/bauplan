@@ -13,7 +13,7 @@
       "title": "Go Deeper",
       "cards": [
         { "icon": "GitBranch", "href": "/concepts/catalog-and-branches", "title": "Git for Data", "description": "Branch, commit, and roll back your data like code." },
-        { "icon": "BookOpen", "href": "/concepts/pipelines", "title": "Core Concepts", "description": "Pipelines, tables, and semantics." },
+        { "icon": "BookOpen", "href": "/concepts/pipelines", "title": "Concepts", "description": "Pipelines, tables, and semantics." },
         { "icon": "Workflow", "href": "/how-to/organize-code/structure-a-bauplan-repository", "title": "How-to guides", "description": "Ingest, build, publish, and operate pipelines on Bauplan." },
         { "icon": "Blocks", "href": "/integrations/", "title": "Integrations", "description": "Use Bauplan with orchestrators, notebooks, and BI tools." }
       ]
