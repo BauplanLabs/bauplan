@@ -29,12 +29,14 @@ gitGraph
 
 A backfill can rerun a pipeline over any window only if a run rewrites exactly the window it is given, and nothing else. This is what the `OVERWRITE_PARTITIONS` [materialization strategy](/concepts/pipelines#materialization-strategies) does when the window is passed as run parameters: the model deletes the [partitions](/concepts/tables#file-layout-and-partitioning) inside `overwrite_filter` and writes its output in their place, reading its inputs over the same window.
 
-```python type:ignore
+```python
 @bauplan.model(
     materialization_strategy="OVERWRITE_PARTITIONS",
     partitioned_by=["event_date"],
     overwrite_filter="event_date >= $start_date AND event_date < $end_date",
 )
+#! def daily_active_users() -> pyarrow.Table:
+#!     return pyarrow.table({})
 ```
 
 The full model, and the rules that keep the filter and the output consistent, are in [overwrite a window of partitions](/how-to/build-pipelines/materialize-pipeline-outputs#overwrite-a-window-of-partitions). With a pipeline written this way, the scheduled run and the backfill differ only in the parameters: the scheduler passes the current window, the backfill passes a past one. Running the same window twice writes the same partitions twice, so a backfill that overlaps what the schedule has already written does not duplicate anything.

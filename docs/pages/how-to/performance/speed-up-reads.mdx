@@ -13,7 +13,7 @@ Declare, for every catalog input of a model, the necessary columns and filter un
 <Tabs groupId="model-language">
   <TabItem value="python" label="Python" default>
   
-```python type:ignore
+```python
 from typing import Annotated
 
 import bauplan
@@ -43,6 +43,7 @@ def report(
 ) -> Annotated[pa.Table, EventColumns]:
     """Events of the reporting window."""
     ...
+#!     return pa.table({})
 ```
 
   </TabItem>

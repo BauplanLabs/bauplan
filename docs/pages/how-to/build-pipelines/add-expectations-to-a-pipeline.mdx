@@ -46,7 +46,7 @@ def test_order_ids_unique(
 
 Write the check as a function that returns a boolean. If the rule compares columns of the same row, filter the rows that break it and count them. For example, a driver's arrival must not come before the ride request:
 
-```python type:ignore
+```python
 from typing import Annotated
 
 import bauplan
@@ -67,19 +67,23 @@ def test_on_scene_not_before_request(
     ],
 ) -> bool:
     """Check that the driver's arrival doesn't come before the ride request."""
+#!     return True
 ```
 
-```python type:ignore
+```python
+#! def check(trips: pyarrow.Table) -> bool:
     import polars as pl
 
     # Null comparisons produce null masks, and DataFrame.filter drops them
     reversed_timestamps = pl.col("on_scene_datetime") < pl.col("request_datetime")
     violation_count = pl.DataFrame(trips).filter(reversed_timestamps).height
+#!     return violation_count == 0
 ```
 
 **Decide how the check treats nulls.** If the columns can be null, decide whether a row with a null passes or fails. In the example, rows where either timestamp is null are left out of the comparison.
 
-```python type:ignore
+```python
+#! def check(violation_count: int) -> bool:
     assert violation_count == 0, (
         f"{violation_count} rows have on_scene_datetime before request_datetime"
     )
@@ -132,15 +136,17 @@ Run the pipeline on your branch as usual. If an expectation fails, the run halts
 
 To fix the failure, change the model that produces the data, not the expectation. If the rows are wrong at the source, fix them where they're produced. If you decide to drop them, filter them at the end of the producing model:
 
-```python type:ignore
-# At the end of the model the expectation reads
-result = result.filter(
-    pl.col("on_scene_datetime").is_null()
-    | pl.col("request_datetime").is_null()
-    | (pl.col("on_scene_datetime") >= pl.col("request_datetime"))
-)
+```python
+#! import polars as pl
+#! def model(result: pl.DataFrame) -> pyarrow.Table:
+    # At the end of the model the expectation reads
+    result = result.filter(
+        pl.col("on_scene_datetime").is_null()
+        | pl.col("request_datetime").is_null()
+        | (pl.col("on_scene_datetime") >= pl.col("request_datetime"))
+    )
 
-return result.to_arrow()
+    return result.to_arrow()
 ```
 
 Run the pipeline again to confirm the expectation passes.
