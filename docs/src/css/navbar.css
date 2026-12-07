@@ -13,9 +13,9 @@
   margin-right: 40px;
 }
 
-/* Lockup at 28px tall */
+/* Lockup at 49px tall, with the artwork 32px inside its clear space */
 .navbar__logo {
-  height: 28px;
+  height: 49px;
 }
 
 .navbar__item {

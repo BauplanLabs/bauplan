@@ -18,7 +18,7 @@ export default function FooterLayout({ style, links, logo, copyright }) {
           <div className="flex flex-col gap-4 md:flex-row justify-between items-center">
             {/* Logo */}
             {logo && (
-              <div className="flex-shrink-0 [&_img]:h-6">
+              <div className="flex-shrink-0 [&_img]:h-9">
                 {logo}
               </div>
             )}

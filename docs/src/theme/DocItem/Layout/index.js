@@ -35,7 +35,7 @@ export default function DocItemLayout(props) {
       name: "Bauplan",
       logo: {
         "@type": "ImageObject",
-        url: `${siteConfig.url}/img/bauplan_nav_logo.png`,
+        url: `${siteConfig.url}/img/brand/bauplan-lockup-mono-ink.svg`,
       },
     },
     // lastUpdatedAt is a Unix timestamp (seconds); only present when the docs
