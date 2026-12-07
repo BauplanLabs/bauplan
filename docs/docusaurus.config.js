@@ -24,6 +24,10 @@ export default {
   // src/theme/DocItem/Layout; BreadcrumbList is emitted by the theme already.
   headTags: [
     {
+      tagName: "link",
+      attributes: { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+    },
+    {
       tagName: "script",
       attributes: { type: "application/ld+json" },
       innerHTML: JSON.stringify({
@@ -31,7 +35,7 @@ export default {
         "@type": "Organization",
         name: "Bauplan",
         url: "https://bauplan.com",
-        logo: `${siteUrl}/img/bauplan_nav_logo.png`,
+        logo: `${siteUrl}/img/brand/bauplan-lockup-mono-ink.svg`,
         sameAs: [
           "https://github.com/BauplanLabs",
           "https://www.linkedin.com/company/bauplanlabs/",
@@ -136,9 +140,9 @@ export default {
     navbar: {
       logo: {
         alt: "Bauplan",
-        src: "img/brand/bauplan-lockup-default.svg",
-        srcDark: "img/brand/bauplan-lockup-on-ink.svg",
-        height: 28,
+        src: "img/brand/bauplan-lockup-mono-ink.svg",
+        srcDark: "img/brand/bauplan-lockup-mono-white.svg",
+        height: 49,
         href: "/",
       },
       items: [
@@ -165,9 +169,9 @@ export default {
     footer: {
       logo: {
         alt: "Bauplan Labs",
-        src: "img/brand/bauplan-icon-default.svg",
-        srcDark: "img/brand/bauplan-icon-on-ink.svg",
-        height: 24,
+        src: "img/brand/bauplan-icon-mono-ink.png",
+        srcDark: "img/brand/bauplan-icon-mono-white.png",
+        height: 36,
         href: "https://bauplan.com",
       },
       copyright: `Copyright © ${new Date().getFullYear()} Bauplan Inc.<br/> All rights reserved · <a href="https://bauplan.com/website-terms-conditions" class="footer-terms-link">Terms & Conditions</a>`,

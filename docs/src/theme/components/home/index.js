@@ -10,6 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useDoc } from "@docusaurus/plugin-content-docs/client";
+import { HeroDiagram } from "./HeroDiagram";
 import cards from "./cards.json";
 
 // The card data lives in cards.json so scripts/generate-llm-docs.js can render
@@ -38,23 +39,18 @@ const cardTitleClass =
 
 const cardTextClass = "text-[15px] leading-[22px] mt-2 text-[var(--bp-text-secondary)]";
 
-// Hero: the page title and intro in the open space left of the glass-house
-// illustration, which sets the grid
+// Hero: the page title and intro, with the agent-branch diagram on the right
 export const HeroIntro = ({ children }) => {
   const { metadata } = useDoc();
   return (
-    <div className="home-hero lg:grid lg:grid-cols-[minmax(0,34rem)_minmax(320px,1fr)] lg:gap-12 lg:items-center">
+    <div className="home-hero lg:grid lg:grid-cols-[minmax(0,34rem)_minmax(320px,1fr)] lg:gap-12 lg:items-start">
       <div>
         <h1 className="home-hero__title">{metadata.title}</h1>
         {children}
       </div>
-      <img
-        className="home-hero__illustration hidden lg:block"
-        src="/img/brand/glass-house.png"
-        width="1120"
-        height="900"
-        alt=""
-      />
+      <div className="home-hero__illustration hidden lg:block">
+        <HeroDiagram />
+      </div>
     </div>
   );
 };
