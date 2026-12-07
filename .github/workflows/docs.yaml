@@ -84,7 +84,7 @@ jobs:
         run: cp docs/prod-robots.txt /tmp/build/robots.txt
 
       - name: aws s3 sync
-        run: aws s3 sync /tmp/build s3://${DOCS_S3_BUCKET} --delete
+        run: aws s3 sync /tmp/build s3://${DOCS_S3_BUCKET} --delete --exclude "fonts/licensed/*"
         env:
           DOCS_S3_BUCKET: ${{ vars.DOCS_S3_BUCKET }}
       - name: invalidate cloudfront

@@ -494,9 +494,16 @@ footer {
   letter-spacing: -0.02em;
 }
 
+/* Docs homepage hero: same space under the navbar as the default page title */
+.home-hero {
+  padding-top: 3rem;
+}
+
+/* Hero diagram, pushed down so its top lines up with the title's capital letters */
 .home-hero__illustration {
   width: 100%;
   height: auto;
+  padding-top: calc(clamp(32px, 2.92vw, 56px) * 0.2);
 }
 
 
