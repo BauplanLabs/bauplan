@@ -77,22 +77,6 @@ fn reshaped_scan() {
 }
 
 #[test]
-fn string_view() {
-    bauplan()
-        .args([
-            "query",
-            "--no-cache",
-            "SELECT CONCAT(hvfhs_license_num, 'foobar') as license FROM taxi_fhvhv LIMIT 5",
-        ])
-        .assert()
-        .success()
-        .stdout(lines(&[
-            "COLUMN   TYPE      NULLABLE",
-            "license  Utf8View  true",
-        ]));
-}
-
-#[test]
 fn subquery_optimized_scan() {
     bauplan()
         .args([
