@@ -160,9 +160,12 @@ impl Client {
         }
 
         // Apply the plan.
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64));
-        let common =
-            self.job_request_common(priority.map(|p| p as u32), args.unwrap_or_default())?;
+        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
+        let common = self.job_request_common(
+            priority.map(|p| p as u32),
+            args.unwrap_or_default(),
+            timeout,
+        )?;
 
         let req = commanderpb::TableCreatePlanApplyRequest {
             job_request_common: Some(common),
@@ -299,9 +302,12 @@ impl Client {
         priority: Option<i64>,
         client_timeout: Option<i64>,
     ) -> PyResult<TableCreatePlanState> {
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64));
-        let common =
-            self.job_request_common(priority.map(|p| p as u32), args.unwrap_or_default())?;
+        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
+        let common = self.job_request_common(
+            priority.map(|p| p as u32),
+            args.unwrap_or_default(),
+            timeout,
+        )?;
 
         let req = commanderpb::TableCreatePlanRequest {
             job_request_common: Some(common),
@@ -448,9 +454,12 @@ impl Client {
             return Err(PyTypeError::new_err("expected str or TableCreatePlanState"));
         };
 
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64));
-        let common =
-            self.job_request_common(priority.map(|p| p as u32), args.unwrap_or_default())?;
+        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
+        let common = self.job_request_common(
+            priority.map(|p| p as u32),
+            args.unwrap_or_default(),
+            timeout,
+        )?;
 
         let req = commanderpb::TableCreatePlanApplyRequest {
             job_request_common: Some(common),
@@ -555,9 +564,12 @@ impl Client {
         client_timeout: Option<i64>,
         detach: bool,
     ) -> PyResult<TableDataImportState> {
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64));
-        let common =
-            self.job_request_common(priority.map(|p| p as u32), args.unwrap_or_default())?;
+        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
+        let common = self.job_request_common(
+            priority.map(|p| p as u32),
+            args.unwrap_or_default(),
+            timeout,
+        )?;
 
         let req = commanderpb::TableDataImportRequest {
             job_request_common: Some(common),
@@ -677,9 +689,12 @@ impl Client {
         client_timeout: Option<i64>,
         detach: bool,
     ) -> PyResult<ExternalTableCreateState> {
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64));
-        let common =
-            self.job_request_common(priority.map(|p| p as u32), args.unwrap_or_default())?;
+        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
+        let common = self.job_request_common(
+            priority.map(|p| p as u32),
+            args.unwrap_or_default(),
+            timeout,
+        )?;
 
         let req = commanderpb::ExternalTableCreateRequest {
             job_request_common: Some(common),

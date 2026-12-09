@@ -50,8 +50,8 @@ impl Client {
         priority: Option<u32>,
         client_timeout: Option<u64>,
     ) -> PyResult<(Schema, impl Stream<Item = PyResult<RecordBatch>> + use<>)> {
-        let timeout = self.job_timeout(client_timeout);
-        let common = self.job_request_common(priority, args)?;
+        let timeout = self.job_timeout(client_timeout, 600);
+        let common = self.job_request_common(priority, args, timeout)?;
         let cache = optional_on_off("cache", cache)?;
 
         let req = commanderpb::QueryRunRequest {
@@ -225,12 +225,19 @@ impl Client {
             }),
         };
 
-        if let Err(err) = self.grpc.clone().cancel(req).await {
-            error!(?err, "failed to cancel timed out query");
-            return Err(query_err(err));
+        match self.grpc.clone().cancel(req).await {
+            Ok(()) => Ok(()),
+            Err(grpc::CancelJobError::Transport(s))
+                if s.code() == tonic::Code::FailedPrecondition =>
+            {
+                debug!(job_id, "query already finished");
+                Ok(())
+            }
+            Err(err) => {
+                error!(?err, "failed to cancel timed out query");
+                Err(query_err(err))
+            }
         }
-
-        Ok(())
     }
 }
 
@@ -266,7 +273,7 @@ impl Client {
     ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
     ///     args: Additional arguments to pass to the query (default: None).
     ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
     /// Returns:
     ///     The query results as a `pyarrow.Table`.
     #[pyo3(signature = (
@@ -340,7 +347,7 @@ impl Client {
     ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
     ///     args: Additional arguments to pass to the query (default: `None`).
     ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
     ///
     /// Yields:
     ///     A dictionary representing a row of query results.
@@ -408,7 +415,7 @@ impl Client {
     ///     cache: Whether to enable or disable caching for the query.
     ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
     ///     args: Additional arguments to pass to the query (default: None).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
     /// Returns:
     ///     The path of the file written.
     #[pyo3(signature = (
@@ -483,7 +490,7 @@ impl Client {
     ///     cache: Whether to enable or disable caching for the query.
     ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
     ///     args: Additional arguments to pass to the query (default: None).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
     /// Returns:
     ///     The path of the file written.
     #[pyo3(signature = (
@@ -559,7 +566,7 @@ impl Client {
     ///     cache: Whether to enable or disable caching for the query.
     ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
     ///     args: Additional arguments to pass to the query (default: None).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
     /// Returns:
     ///     The path of the file written.
     #[pyo3(signature = (
@@ -668,7 +675,7 @@ impl Client {
     ///     namespace: The Namespace to run the scan in. If not set, the scan will be run in the default namespace for your account.
     ///     args: dict of arbitrary args to pass to the backend.
     ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
     /// Returns:
     ///     The scan results as a `pyarrow.Table`.
     #[pyo3(signature = (
