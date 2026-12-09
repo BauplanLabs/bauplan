@@ -73,6 +73,35 @@ fn register_table_parquet() {
 }
 
 #[test]
+fn external_parquet_timestamp_ms() {
+    let branch = test_branch("externaltsms");
+
+    bauplan()
+        .args([
+            "table",
+            "create-external",
+            "external_timestamp_ms",
+            "--branch",
+            &branch.name,
+            "--search-pattern",
+            "s3://bpln-e2e-test-tables/test_tables/external_timestamp_ms/*.parquet",
+        ])
+        .assert()
+        .success();
+
+    bauplan()
+        .args([
+            "query",
+            "--ref",
+            &branch.name,
+            "SELECT COUNT(*) AS n FROM external_timestamp_ms WHERE ts >= TIMESTAMP '2024-01-06 00:00:00+00:00'",
+        ])
+        .assert()
+        .success()
+        .stdout(lines(&["n", "5"]));
+}
+
+#[test]
 fn get_json_output() {
     bauplan()
         .args(["-O", "json", "table", "get", "bauplan.taxi_fhvhv"])
