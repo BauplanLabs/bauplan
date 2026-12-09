@@ -146,22 +146,6 @@ message TaskTimeout {
   string message = 1;
 }
 
-message FlightServerStartEvent {
-  enum ServerAccessMethod {
-    SERVER_ACCESS_METHOD_UNSPECIFIED = 0;
-    SERVER_ACCESS_METHOD_PRIVATE_LINK = 1;
-    SERVER_ACCESS_METHOD_PUBLIC_INTERNET = 2;
-  }
-
-  string endpoint = 1;
-  string job_id = 2;
-  string task_id = 3;
-  int32 num_rows = 4;
-  bool use_tls = 5;
-  ServerAccessMethod connection_method = 6;
-  string magic_token = 7;
-}
-
 message RuntimeLogEvent {
   enum LogLevel {
     LOG_LEVEL_UNSPECIFIED = 0;
@@ -210,52 +194,21 @@ message TableCreatePlanDoneEvent {
   bool can_auto_apply = 9;
 }
 
-message TableCreatePlanApplyDoneEvent {
-  TaskMetadata task_metadata = 1;
-  google.protobuf.Timestamp timestamp = 2;
-  string task_id = 3;
-  string task_name = 4;
-
-  bool success = 5;
-  string error_message = 6;
-}
-
-message ImportPlanCreatedEvent {
-  TaskMetadata task_metadata = 1;
-  google.protobuf.Timestamp timestamp = 2;
-  string task_id = 3;
-  string task_name = 4;
-
-  string plan_as_yaml = 5;
-  bool success = 6;
-  string error_message = 7;
-}
-
-message ApplyPlanDoneEvent {
-  TaskMetadata task_metadata = 1;
-  google.protobuf.Timestamp timestamp = 2;
-  string task_id = 3;
-  string task_name = 4;
-
-  bool success = 5;
-  string error_message = 6;
-}
-
 message GlobalLivelinessHeartbeat {}
 
 message RunnerEvent {
+  reserved 5; // previously FlightServerStartEvent
+  reserved 6; // previously ImportPlanCreatedEvent
+  reserved 7; // previously ApplyPlanDoneEvent
+  reserved 9; // previously TableCreatePlanApplyDoneEvent
+
   oneof event {
     TaskStartEvent task_start = 1;
     TaskCompleteEvent task_completion = 2;
     JobCompleteEvent job_completion = 3;
     RuntimeLogEvent runtime_user_log = 4;
-    FlightServerStartEvent flight_server_start = 5;
-
-    ImportPlanCreatedEvent import_plan_created = 6;
-    ApplyPlanDoneEvent apply_plan_done = 7;
 
     TableCreatePlanDoneEvent table_create_plan_done_event = 8;
-    TableCreatePlanApplyDoneEvent table_create_plan_apply_done_event = 9;
 
     GlobalLivelinessHeartbeat global_liveliness_heartbeat = 10;
   }

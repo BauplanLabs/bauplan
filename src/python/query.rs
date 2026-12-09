@@ -9,7 +9,7 @@ use arrow::{
     datatypes::Schema,
 };
 use commanderpb::runner_event::Event as RunnerEvent;
-use futures::{Stream, TryStreamExt, future::Either};
+use futures::{Stream, TryStreamExt};
 use polyglot_sql::{Expression, Parser, builder, expressions::TableRef};
 use pyo3::{IntoPyObjectExt, exceptions::PyValueError, prelude::*};
 use tracing::{debug, error, info};
@@ -17,7 +17,6 @@ use tracing::{debug, error, info};
 use bauplan_longbow::{BauplanPreset, iroh};
 
 use crate::{
-    flight,
     grpc::{self, generated as commanderpb},
     python::{
         detach,
@@ -85,7 +84,6 @@ impl Client {
         let stream = client.monitor_job(req, self.longbow_endpoint.clone());
         futures::pin_mut!(stream);
 
-        let mut flight_event = None;
         loop {
             let event = match stream.try_next().await {
                 Ok(Some(ev)) => ev,
@@ -101,79 +99,49 @@ impl Client {
                 Err(e) => return Err(query_err(e)),
             };
 
-            match event {
-                RunnerEvent::FlightServerStart(ev) => flight_event = Some(ev),
-                RunnerEvent::JobCompletion(completion) => {
-                    grpc::interpret_outcome(completion.outcome).map_err(query_err)?;
-                    break;
-                }
-                _ => (),
+            if let RunnerEvent::JobCompletion(completion) = event {
+                grpc::interpret_outcome(completion.outcome).map_err(query_err)?;
+                break;
             }
         }
 
-        if let Some(artifact) = resp.result_artifact {
-            let public_key = iroh::PublicKey::try_from(artifact.server_public_key.as_slice())
-                .map_err(|_| query_err("invalid longbow public key"))?;
-            let preset = BauplanPreset::default();
-            let addr = iroh::EndpointAddr::new(public_key);
-            let addr = preset.add_relay_urls(addr);
-
-            let endpoint = self
-                .longbow_endpoint
-                .get_or_try_init(|| async {
-                    iroh::Endpoint::bind(BauplanPreset::default())
-                        .await
-                        .map_err(|_| query_err("failed to bind longbow endpoint"))
-                })
-                .await?;
-
-            let (schema, batches) = tokio::time::timeout(timeout, async {
-                bauplan_longbow::fetch_query_results(
-                    endpoint,
-                    addr,
-                    &artifact.artifact_id,
-                    &artifact.auth_token,
-                    max_rows,
-                )
-                .await
-                .map_err(query_err)
-            })
-            .await
-            .map_err(|_| query_err("timed out fetching query results"))??;
-
-            let schema: Schema = schema.as_ref().clone();
-            let batches = flight::limit_rows(batches.map_err(query_err), max_rows);
-            return Ok((schema, Either::Left(batches)));
-        }
-
-        let Some(commanderpb::FlightServerStartEvent {
-            endpoint,
-            magic_token,
-            ..
-        }) = flight_event
-        else {
+        let Some(artifact) = resp.result_artifact else {
             return Err(BauplanError::new_err(
                 "query completed, but no results available",
             ));
         };
 
-        let endpoint = if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
-            endpoint
-        } else {
-            format!("https://{endpoint}")
-        };
+        let public_key = iroh::PublicKey::try_from(artifact.server_public_key.as_slice())
+            .map_err(|_| query_err("invalid longbow public key"))?;
+        let preset = BauplanPreset::default();
+        let addr = iroh::EndpointAddr::new(public_key);
+        let addr = preset.add_relay_urls(addr);
 
-        let endpoint = endpoint
-            .parse()
-            .map_err(|_| BauplanError::new_err(format!("invalid flight endpoint: {endpoint}")))?;
+        let endpoint = self
+            .longbow_endpoint
+            .get_or_try_init(|| async {
+                iroh::Endpoint::bind(BauplanPreset::default())
+                    .await
+                    .map_err(|_| query_err("failed to bind longbow endpoint"))
+            })
+            .await?;
 
-        let (schema, batches) =
-            flight::fetch_flight_results(endpoint, magic_token, timeout, max_rows, None)
-                .await
-                .map_err(|_| query_err("failed to fetch query results"))?;
+        let (schema, batches) = tokio::time::timeout(timeout, async {
+            bauplan_longbow::fetch_query_results(
+                endpoint,
+                addr,
+                &artifact.artifact_id,
+                &artifact.auth_token,
+                max_rows,
+            )
+            .await
+            .map_err(query_err)
+        })
+        .await
+        .map_err(|_| query_err("timed out fetching query results"))??;
 
-        let batches = flight::limit_rows(batches.map_err(query_err), max_rows);
-        Ok((schema, Either::Right(batches)))
+        let schema: Schema = schema.as_ref().clone();
+        Ok((schema, batches.map_err(query_err)))
     }
 
     #[allow(clippy::too_many_arguments)]

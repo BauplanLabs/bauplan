@@ -90,7 +90,6 @@ mod api;
 mod config;
 mod refs;
 
-pub mod flight;
 pub mod grpc;
 pub mod project;
 
