@@ -46,4 +46,3 @@ web-sys = { version = "0.3", features = ["ReadableStream"] }
 anyhow.workspace = true
 test-log = { version = "0.2", features = ["trace"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }

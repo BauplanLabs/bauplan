@@ -326,27 +326,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "arrow-flight"
-version = "60.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b91c84f077937c5f6dc351995091365e652afae67987253e25d013e3d08b758"
-dependencies = [
- "arrow-array",
- "arrow-buffer",
- "arrow-cast",
- "arrow-data",
- "arrow-ipc",
- "arrow-schema",
- "base64 0.23.1",
- "bytes",
- "futures",
- "prost",
- "prost-types",
- "tonic",
- "tonic-prost",
-]
-
-[[package]]
 name = "arrow-ipc"
 version = "60.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -618,7 +597,6 @@ dependencies = [
  "anyhow",
  "arrow",
  "arrow-csv",
- "arrow-flight",
  "assert_cmd",
  "assert_matches",
  "base64 0.22.1",
@@ -739,7 +717,6 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tracing",
- "tracing-subscriber",
  "url",
  "uuid",
  "wasm-bindgen",

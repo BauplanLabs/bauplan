@@ -30,7 +30,7 @@ pub enum StreamToken {
     UserCodeStdout,
     /// Stderr from user code run in a DAG.
     UserCodeStderr,
-    /// A flight IPC stream with results for a query.
+    /// An arrow IPC stream with results for a query.
     QueryResults,
 }
 

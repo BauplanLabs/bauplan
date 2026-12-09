@@ -9,17 +9,11 @@ use anyhow::{Context as _, bail};
 use arrow::{
     array::RecordBatch,
     datatypes::Schema,
-    error::ArrowError,
     util::display::{ArrayFormatter, FormatOptions},
 };
-use arrow_flight::error::{FlightError, Result as FlightResult};
-use bauplan::{
-    flight::{fetch_flight_results, limit_rows},
-    grpc::{self, generated as commanderpb},
-};
+use bauplan::grpc::{self, generated as commanderpb};
 use bauplan_longbow::{BauplanPreset, iroh};
-use commanderpb::runner_event::Event as RunnerEvent;
-use futures::{Stream, StreamExt, TryStreamExt, future::Either};
+use futures::{Stream, TryStreamExt};
 use tabwriter::TabWriter;
 
 #[derive(Debug, clap::Args)]
@@ -136,7 +130,6 @@ pub(crate) async fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
     let ctrl_c = tokio::signal::ctrl_c();
     futures::pin_mut!(ctrl_c);
 
-    let mut flight_event = None;
     monitor_job_progress(
         cli,
         &mut client,
@@ -144,28 +137,17 @@ pub(crate) async fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
         "query",
         progress.clone(),
         &mut ctrl_c,
-        |event| {
-            if let RunnerEvent::FlightServerStart(flight) = event {
-                flight_event = Some(flight);
-            }
-        },
+        |_| (),
     )
     .await?;
 
     progress.set_message("Fetching results...");
 
-    let (longbow_endpoint, schema, batches) = if let Some(artifact) = &resp.result_artifact {
-        let (endpoint, schema, batches) =
-            fetch_results_longbow(artifact, timeout, row_limit).await?;
-        (Some(endpoint), schema, Either::Left(batches))
-    } else {
-        let tp = cli.traceparent();
-        let (schema, batches) = fetch_results(flight_event, timeout, row_limit, tp).await?;
-
-        (None, schema, Either::Right(batches))
+    let Some(artifact) = &resp.result_artifact else {
+        bail!("Query completed, but no results available");
     };
 
-    let batches = limit_rows(batches, row_limit);
+    let (endpoint, schema, batches) = fetch_results(artifact, timeout, row_limit).await?;
     futures::pin_mut!(batches);
 
     progress.finish_with_done();
@@ -174,59 +156,19 @@ pub(crate) async fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
         Output::Json => print_json(batches, &job_id).await?,
     }
 
-    if let Some(endpoint) = longbow_endpoint {
-        endpoint.close().await;
-    }
+    endpoint.close().await;
 
     Ok(())
 }
 
 async fn fetch_results(
-    flight_event: Option<commanderpb::FlightServerStartEvent>,
-    timeout: time::Duration,
-    row_limit: Option<u64>,
-    traceparent: String,
-) -> anyhow::Result<(Schema, impl Stream<Item = FlightResult<RecordBatch>>)> {
-    let Some(commanderpb::FlightServerStartEvent {
-        endpoint,
-        magic_token,
-        ..
-    }) = flight_event
-    else {
-        bail!("Query completed, but no results available");
-    };
-
-    let endpoint = if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
-        endpoint
-    } else {
-        format!("https://{}", endpoint)
-    };
-
-    let Ok(endpoint) = endpoint.parse() else {
-        bail!("Invalid endpoint: {}", endpoint);
-    };
-
-    let (schema, batches) = fetch_flight_results(
-        endpoint,
-        magic_token,
-        timeout,
-        row_limit,
-        Some(&traceparent),
-    )
-    .await
-    .context("Failed to fetch query results")?;
-
-    Ok((schema, batches))
-}
-
-async fn fetch_results_longbow(
     artifact: &commanderpb::query_run_response::QueryResultArtifact,
     timeout: time::Duration,
     row_limit: Option<u64>,
 ) -> anyhow::Result<(
     iroh::Endpoint,
     Schema,
-    impl Stream<Item = FlightResult<RecordBatch>>,
+    impl Stream<Item = anyhow::Result<RecordBatch>>,
 )> {
     let public_key =
         bauplan_longbow::iroh::PublicKey::try_from(artifact.server_public_key.as_slice())
@@ -250,15 +192,14 @@ async fn fetch_results_longbow(
     .context("failed to fetch query results")??;
 
     let schema: Schema = schema.as_ref().clone();
-    let stream =
-        stream.map(|r| r.map_err(|e| FlightError::Arrow(ArrowError::ExternalError(Box::new(e)))));
+    let stream = stream.map_err(anyhow::Error::from);
 
     Ok((endpoint, schema, stream))
 }
 
 async fn print_tty(
     schema: Schema,
-    mut batches: impl Stream<Item = FlightResult<RecordBatch>> + Unpin,
+    mut batches: impl Stream<Item = anyhow::Result<RecordBatch>> + Unpin,
     truncate: bool,
 ) -> anyhow::Result<()> {
     const TRUNCATE_TO_COLUMN_WIDTH: usize = 32;
@@ -357,7 +298,7 @@ async fn print_tty(
 }
 
 async fn print_json(
-    mut batches: impl Stream<Item = FlightResult<RecordBatch>> + Unpin,
+    mut batches: impl Stream<Item = anyhow::Result<RecordBatch>> + Unpin,
     job_id: &str,
 ) -> anyhow::Result<()> {
     let mut stdout = std::io::stdout().lock();
