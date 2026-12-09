@@ -1,4 +1,10 @@
 
+## [0.3.9] - 2026-12-09
+
+### New Features
+
+- Send timeouts to the server (87c93c42ae7e1b2457bcd0e8c76ffddefcd66f37)
+
 ## [0.3.8] - 2026-12-02
 
 ### Bugfixes
