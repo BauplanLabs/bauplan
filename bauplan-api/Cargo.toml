@@ -9,9 +9,11 @@ repository.workspace = true
 license.workspace = true
 
 [features]
+arrow = ["dep:arrow-schema"]
 client = ["gropius/client-reqwest"]
 
 [dependencies]
+arrow-schema = { version = "60", optional = true }
 bauplan-api-macros = { path = "../bauplan-api-macros" }
 chrono = { version = "0.4", features = ["serde"] }
 displaydoc = "0.2"

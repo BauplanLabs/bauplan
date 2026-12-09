@@ -9,6 +9,9 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "arrow")]
+mod convert;
+
 /// An arrow schema.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ArrowSchema {
@@ -162,4 +165,17 @@ pub enum ArrowType {
 
 fn is_false(value: &bool) -> bool {
     !value
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    /// The type is recursive and schemars has to cope with it.
+    #[test]
+    fn openapi_schema() {
+        let schema = schemars::schema_for!(ArrowSchema);
+        let json = serde_json::to_string(&schema).unwrap();
+        assert!(json.contains("ArrowType"));
+    }
 }
