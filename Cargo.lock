@@ -667,6 +667,7 @@ name = "bauplan-api"
 version = "0.3.9"
 dependencies = [
  "anyhow",
+ "arrow-schema",
  "bauplan-api-macros",
  "chrono",
  "displaydoc",

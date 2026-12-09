@@ -7,6 +7,7 @@ lint:
     cargo clippy -- -Dwarnings
     cargo clippy -p bauplan-api -p bauplan-api-macros --all-targets -- -Dwarnings
     cargo clippy -p bauplan-api --all-targets --features client -- -Dwarnings
+    cargo clippy -p bauplan-api --all-targets --features arrow -- -Dwarnings
 
     # Prose linting.
     # https://github.com/vale-cli/vale/issues/575
@@ -28,5 +29,5 @@ lint:
 
 test:
     cargo test --features _integration-tests -- --test-threads=4
-    cargo test -p bauplan-api -p bauplan-api-macros
+    cargo test -p bauplan-api -p bauplan-api-macros --features bauplan-api/arrow
     uv run pytest -v

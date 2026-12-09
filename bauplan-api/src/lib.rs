@@ -1,6 +1,7 @@
 //! The public Bauplan API, as gropius traits.
 //!
-//! The `client` feature generates the clients.
+//! The `client` feature generates the clients. The `arrow` feature converts
+//! the arrow schemas of the api from and to the ones of `arrow-schema`.
 
 pub mod arrow_schema;
 pub mod branch;
