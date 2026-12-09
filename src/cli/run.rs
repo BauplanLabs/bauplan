@@ -147,19 +147,27 @@ pub(crate) fn job_request_common(
     cli: &Cli,
     args: Vec<KeyValue>,
     priority: Option<Priority>,
-) -> commanderpb::JobRequestCommon {
+    timeout: time::Duration,
+) -> anyhow::Result<commanderpb::JobRequestCommon> {
     let hostname = gethostname::gethostname().to_string_lossy().into_owned();
 
     let mut merged_args = cli.profile.args.clone();
     merged_args.extend(args.into_iter().map(|kv| kv.into_strings()));
 
-    commanderpb::JobRequestCommon {
+    let timeout = if cli.global.client_timeout == Some(-1) {
+        None
+    } else {
+        Some(timeout.try_into().context("invalid timeout")?)
+    };
+
+    Ok(commanderpb::JobRequestCommon {
         module_version: env!("CARGO_PKG_VERSION").to_owned(),
         hostname,
         args: merged_args,
         debug: 0,
         priority: priority.map(|p| p.0 as _),
-    }
+        timeout,
+    })
 }
 
 /// Runs a job and manages spinners for it. This handles the following common
@@ -195,12 +203,21 @@ pub(crate) async fn monitor_job_progress(
             }),
         };
 
-        if let Err(e) = client_clone.cancel(cli.traced(cancel_req)).await {
-            error!(job_id, error = %e, "failed to cancel {thing}");
-            progress.finish_with_failed();
-        } else {
-            debug!(job_id, "job successfully cancelled");
-            progress.finish_with_done();
+        match client_clone.cancel(cli.traced(cancel_req)).await {
+            Ok(()) => {
+                debug!(job_id, "job successfully cancelled");
+                progress.finish_with_done();
+            }
+            Err(grpc::CancelJobError::Transport(s))
+                if s.code() == tonic::Code::FailedPrecondition =>
+            {
+                debug!(job_id, "{thing} already finished");
+                progress.finish_with_done();
+            }
+            Err(e) => {
+                error!(job_id, error = %e, "failed to cancel {thing}");
+                progress.finish_with_failed();
+            }
         }
 
         Err(grpc::JobError::Cancelled.into())
@@ -297,7 +314,7 @@ async fn handle_run(cli: &Cli, args: RunArgs) -> anyhow::Result<()> {
     } = args;
 
     let start = Utc::now();
-    let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(1800));
+    let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(3600));
     let mut client = grpc::Client::new_lazy(&cli.profile, timeout)?;
 
     let project_dir = resolve_project_dir(project_dir.as_deref())?;
@@ -308,7 +325,7 @@ async fn handle_run(cli: &Cli, args: RunArgs) -> anyhow::Result<()> {
         .context("failed to resolve parameters")?;
     let zip_file = project.create_code_snapshot()?;
 
-    let job_request_common = job_request_common(cli, arg, priority);
+    let job_request_common = job_request_common(cli, arg, priority, timeout)?;
 
     let dry_run = if dry_run {
         commanderpb::JobRequestOptionalBool::True as _

@@ -1,6 +1,7 @@
 syntax = "proto3";
 package bpln_proto.commander.service.v2;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
 // Goal here is to denote a common structure whose fields are always necessary
@@ -19,6 +20,8 @@ message JobRequestCommon {
 
   // intended to be a value between [1,10]
   optional int32 priority = 5;
+
+  optional google.protobuf.Duration timeout = 6;
 }
 
 message JobResponseCommon {

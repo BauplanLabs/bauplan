@@ -88,7 +88,7 @@ pub(crate) async fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
         priority,
     } = args;
 
-    let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(1800));
+    let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(600));
 
     let mut client = grpc::Client::new_lazy(&cli.profile, timeout)?;
 
@@ -104,7 +104,7 @@ pub(crate) async fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
         None
     };
 
-    let job_request_common = job_request_common(cli, arg, priority);
+    let job_request_common = job_request_common(cli, arg, priority, timeout)?;
 
     let progress = cli.new_spinner().with_message("Planning query...");
     progress.enable_steady_tick(time::Duration::from_millis(100));

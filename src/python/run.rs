@@ -12,7 +12,7 @@ use anyhow::bail;
 use chrono::{TimeZone, Utc};
 use commanderpb::runner_event::Event as RunnerEvent;
 use futures::TryStreamExt;
-use tracing::{error, info, trace};
+use tracing::{debug, error, info, trace};
 
 use super::Client;
 use super::refs::RefArg;
@@ -75,8 +75,14 @@ impl Client {
                         }),
                     };
 
-                    if let Err(e) = grpc.cancel(cancel_req).await {
-                        return Err(job_err(format!("failed to cancel job: {e}")));
+                    match grpc.cancel(cancel_req).await {
+                        Ok(()) => (),
+                        Err(grpc::CancelJobError::Transport(s))
+                            if s.code() == tonic::Code::FailedPrecondition =>
+                        {
+                            debug!(job_id, "job already finished");
+                        }
+                        Err(e) => return Err(job_err(format!("failed to cancel job: {e}"))),
                     }
                     return Err(job_err("client timed out"));
                 }
@@ -135,13 +141,17 @@ impl Client {
         Ok(())
     }
 
-    pub(crate) fn job_timeout(&self, client_timeout: Option<u64>) -> time::Duration {
+    pub(crate) fn job_timeout(
+        &self,
+        client_timeout: Option<u64>,
+        default_secs: u64,
+    ) -> time::Duration {
         if let Some(v) = client_timeout
             && v > 0
         {
             time::Duration::from_secs(v)
         } else {
-            time::Duration::from_secs(1800)
+            time::Duration::from_secs(default_secs)
         }
     }
 
@@ -149,6 +159,7 @@ impl Client {
         &self,
         priority: Option<u32>,
         args: HashMap<String, String>,
+        timeout: time::Duration,
     ) -> PyResult<commanderpb::JobRequestCommon> {
         if let Some(p) = priority
             && !(1..=10).contains(&p)
@@ -167,6 +178,11 @@ impl Client {
             args: merged_args,
             debug: 0,
             priority: priority.map(|p| p as _),
+            timeout: Some(
+                timeout
+                    .try_into()
+                    .map_err(|_| PyValueError::new_err("invalid timeout"))?,
+            ),
         })
     }
 }
@@ -233,7 +249,7 @@ impl Client {
     ///     preview: Whether to enable or disable preview mode for the run.
     ///     args: Additional arguments (optional).
     ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 1800 seconds.
+    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 3600 seconds.
     ///     detach: Whether to detach the run and return immediately instead of blocking on log streaming.
     /// Returns:
     ///     `bauplan.state.RunState`: The state of the run.
@@ -271,8 +287,8 @@ impl Client {
         client_timeout: Option<u64>,
         detach: bool,
     ) -> PyResult<RunState> {
-        let timeout = self.job_timeout(client_timeout);
-        let common = self.job_request_common(priority, args.unwrap_or_default())?;
+        let timeout = self.job_timeout(client_timeout, 3600);
+        let common = self.job_request_common(priority, args.unwrap_or_default(), timeout)?;
         let cache = if cache { "on" } else { "off" };
         let transaction = if transaction { "on" } else { "off" };
         let strict = if strict { "on" } else { "off" };
