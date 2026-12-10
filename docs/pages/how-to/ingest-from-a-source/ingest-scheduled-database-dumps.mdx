@@ -27,7 +27,7 @@ Read each table in batches to keep the memory of the exporter bounded, whatever 
 
 With DuckDB, `COPY` does both. It streams the table and splits the output by file size.
 
-```python type:ignore title="export.py"
+```python title="export.py"
 import boto3
 import duckdb
 

@@ -22,7 +22,7 @@ Each field has four elements:
 
 In the example below, `Orders` is the input schema of the `revenue` model and `Revenue` is its output schema. The `revenue_usd` field has all four elements: its name, the type `Float64 | None`, a documentation string, and lineage pointing to `Orders['amount']`.
 
-```python type:ignore
+```python
 from typing import Annotated
 
 import pyarrow
@@ -50,6 +50,7 @@ def revenue(
     orders: Annotated[pyarrow.Table, bauplan.Model('orders', projection_schema=Orders)],
 ) -> Annotated[pyarrow.Table, Revenue]:
     ...
+#!     return pyarrow.table({})
 ```
 
 ### Three type systems
