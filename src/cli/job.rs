@@ -201,31 +201,6 @@ fn parse_datetime(s: &str, utc: bool) -> anyhow::Result<DateTime<Utc>> {
     .map_err(|e| anyhow::anyhow!("invalid date format: {}", e))
 }
 
-fn format_datetime(dt: Option<DateTime<Utc>>, utc: bool, include_elapsed: bool) -> String {
-    let Some(dt) = dt else {
-        return format!("{DIM}-{DIM:#}");
-    };
-
-    let rfc3339 = if utc {
-        dt.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-    } else {
-        dt.with_timezone(&Local)
-            .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-    };
-
-    let elapsed = Utc::now() - dt;
-    if include_elapsed && elapsed.num_days() < 1 {
-        // "Round" by splitting the string and taking the most significant
-        // "digit". For example, "23h 24m 10s" becomes "23h".
-        let elapsed_human = humantime::format_duration(elapsed.to_std().unwrap()).to_string();
-        let elapsed_short = elapsed_human.split_ascii_whitespace().next().unwrap();
-
-        format!("{rfc3339} {DIM}[{elapsed_short} ago]{DIM:#}")
-    } else {
-        rfc3339
-    }
-}
-
 async fn handle_ls(cli: &Cli, args: JobLsArgs) -> anyhow::Result<()> {
     let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(30));
     let client = grpc::Client::new_lazy(&cli.profile, timeout)?;
@@ -300,8 +275,9 @@ async fn handle_ls(cli: &Cli, args: JobLsArgs) -> anyhow::Result<()> {
     match cli.global.output {
         Output::Json => {
             let jobs: Vec<Job> = stream.try_collect().await?;
-            serde_json::to_writer(stdout(), &jobs)?;
-            println!();
+            let mut out = stdout().lock();
+            serde_json::to_writer(&mut out, &jobs)?;
+            writeln!(out)?;
         }
         Output::Tty => print_jobs_stream(stream, args.utc).await?,
     }
@@ -313,7 +289,7 @@ async fn print_jobs_stream<S>(stream: S, utc: bool) -> anyhow::Result<()>
 where
     S: Stream<Item = Result<Job, tonic::Status>>,
 {
-    let mut tw = TabWriter::new(anstream::stdout()).ansi(true);
+    let mut tw = TabWriter::new(anstream::stdout().lock()).ansi(true);
     let mut headers_printed = false;
 
     futures::pin_mut!(stream);
@@ -387,11 +363,12 @@ async fn handle_get(cli: &Cli, args: JobGetArgs) -> anyhow::Result<()> {
 
     match cli.global.output {
         Output::Json => {
-            serde_json::to_writer(stdout(), &[job])?;
-            println!();
+            let mut out = stdout().lock();
+            serde_json::to_writer(&mut out, &[job])?;
+            writeln!(out)?;
         }
         Output::Tty => {
-            let mut tw = TabWriter::new(anstream::stdout()).ansi(true);
+            let mut tw = TabWriter::new(anstream::stdout().lock()).ansi(true);
             writeln!(&mut tw, "Job ID:\t{}", job.id)?;
             writeln!(&mut tw, "Status:\t{}", job.status)?;
             writeln!(&mut tw, "Kind:\t{}", job.kind)?;
@@ -482,8 +459,9 @@ async fn handle_logs(cli: &Cli, args: JobLogsArgs) -> anyhow::Result<()> {
 
     match cli.global.output {
         Output::Json => {
-            serde_json::to_writer(stdout(), &entries.collect::<Vec<_>>())?;
-            println!();
+            let mut out = stdout().lock();
+            serde_json::to_writer(&mut out, &entries.collect::<Vec<_>>())?;
+            writeln!(out)?;
         }
         Output::Tty => {
             let mut entries = entries.peekable();
@@ -491,7 +469,7 @@ async fn handle_logs(cli: &Cli, args: JobLogsArgs) -> anyhow::Result<()> {
                 eprintln!("No log entries matched filter.");
             }
 
-            let mut tw = TabWriter::new(anstream::stdout()).ansi(true);
+            let mut tw = TabWriter::new(anstream::stdout().lock()).ansi(true);
             writeln!(&mut tw, "TIMESTAMP\tLEVEL\tTYPE\tMESSAGE")?;
 
             for entry in entries {
