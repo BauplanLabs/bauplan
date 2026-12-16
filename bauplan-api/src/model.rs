@@ -116,6 +116,29 @@ pub struct CommitOptions {
     pub expected_head: Option<String>,
 }
 
+/// A reference to a commit in a catalog.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CommitRef {
+    /// The catalog.
+    pub catalog: String,
+    /// The commit hash.
+    pub commit_hash: String,
+}
+
+/// The catalog context a job runs against.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct CatalogContext {
+    /// The catalog to run against.
+    #[serde(default)]
+    pub catalog: String,
+    /// The ref to run against. For runs, this must be a branch.
+    #[serde(default)]
+    pub r#ref: String,
+    /// The namespace for unqualified table names; defaults to `bauplan`.
+    #[serde(default)]
+    pub namespace: Option<String>,
+}
+
 /// An entity of the catalog, like a table or a namespace.
 #[derive(Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

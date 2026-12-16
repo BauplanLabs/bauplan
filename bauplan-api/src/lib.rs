@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod catalog_ref;
 pub mod diagnostic;
 pub mod error;
+pub mod job;
 pub mod model;
 pub mod namespace;
 pub mod pagination;
