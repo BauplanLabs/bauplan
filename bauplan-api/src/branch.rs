@@ -178,12 +178,6 @@ pub enum RenameBranchError {
     /// Name '{name}' is already used by a tag.
     #[api_error(409)]
     TagNameConflict { name: String },
-    /// Branch '{branch_name}' head has moved to '{commit_hash}'.
-    #[api_error(409)]
-    BranchHeadChanged {
-        branch_name: String,
-        commit_hash: String,
-    },
     /// A generic error.
     #[api_error(transparent)]
     Generic(#[from] GenericError),

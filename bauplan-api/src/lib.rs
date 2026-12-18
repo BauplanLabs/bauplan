@@ -14,7 +14,6 @@ pub mod error;
 pub mod model;
 pub mod namespace;
 pub mod pagination;
-pub mod public_key;
 pub mod table;
 pub mod tag;
 

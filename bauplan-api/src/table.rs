@@ -448,7 +448,7 @@ pub trait TableApi {
         &self,
         path: Path<(String, String, String)>,
         req: Request,
-    ) -> Result<WithCommit<Table>, GetTableError>;
+    ) -> Result<AtCommit<Table>, GetTableError>;
 
     /// Rename a table.
     ///
