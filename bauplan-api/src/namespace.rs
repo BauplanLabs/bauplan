@@ -170,7 +170,7 @@ pub trait NamespaceApi {
         &self,
         path: Path<(String, String, String)>,
         req: Request,
-    ) -> Result<WithCommit<Namespace>, GetNamespaceError>;
+    ) -> Result<AtCommit<Namespace>, GetNamespaceError>;
 
     /// Create a namespace.
     ///
