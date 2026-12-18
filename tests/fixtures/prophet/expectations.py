@@ -8,7 +8,6 @@ from bauplan import (
     TableField,
     TableSchema,
 )
-from bauplan.standard_expectations import expect_column_mean_greater_than
 from models import QueryModelSchema
 
 
@@ -28,4 +27,6 @@ def test_trip_miles_mean(
         Model("query_model", projection_schema=TripMilesPushdown),
     ],
 ) -> bool:
-    return expect_column_mean_greater_than(data, "trip_miles", 0.0)
+    import pyarrow.compute as pc
+
+    return pc.mean(data["trip_miles"]).as_py() > 0.0

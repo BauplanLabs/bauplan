@@ -42,7 +42,6 @@ SDK_PAGE_DESCRIPTIONS = {
     'bauplan': 'Reference for the Bauplan Python SDK Client: query tables, run pipelines, import data, and manage branches, commits, tags, and jobs over Apache Iceberg lakehouses.',
     'bauplan.exceptions': 'Reference for bauplan.exceptions: the Python SDK error hierarchy covering HTTP, merge conflict, not-found, forbidden, and table-plan errors raised by Bauplan.',
     'bauplan.schema': 'Reference for bauplan.schema types: Branch, Ref, Commit, Tag, Namespace, Table, Job, and DAG classes returned by the Bauplan Python SDK over Iceberg catalogs.',
-    'bauplan.standard_expectations': 'Reference for bauplan.standard_expectations: built-in data quality checks for null, uniqueness, accepted values, mean, and concatenation in Bauplan pipelines.',
     'bauplan_sdk_types': 'Reference for the Bauplan type contract API: Model, Parameter, TableSchema, TableField, the model, expectation and python decorators, and the column data types.',
     'bauplan.state': 'Reference for bauplan.state types: RunState, RunExecutionContext, and table-create and import state objects returned by Bauplan Python SDK run and import jobs.',
 }

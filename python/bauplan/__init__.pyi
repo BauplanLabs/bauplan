@@ -26,7 +26,7 @@ from bauplan_sdk_types import (
 )
 
 # Submodules.
-from bauplan import exceptions, schema, standard_expectations, state
+from bauplan import exceptions, schema, state
 from bauplan.schema import (
     Branch,
     Commit,
@@ -83,7 +83,6 @@ __all__ = [
     "model",
     "python",
     "schema",
-    "standard_expectations",
     "state",
 ]
 
