@@ -2,7 +2,6 @@ from typing import Annotated
 
 import bauplan
 import pyarrow
-from bauplan.standard_expectations import expect_column_all_unique
 
 
 class SurvivalColumns(bauplan.TableSchema):
@@ -96,4 +95,4 @@ def test_age(
     ],
 ) -> bool:
     """Validates that the Age bins are unique"""
-    return expect_column_all_unique(data, "Age")
+    return len(data["Age"].unique()) == data.num_rows
