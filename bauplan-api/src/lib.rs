@@ -6,6 +6,7 @@
 
 pub mod arrow_schema;
 pub mod branch;
+pub mod caller_identity;
 pub mod catalog;
 pub mod catalog_ref;
 pub mod diagnostic;
@@ -13,6 +14,7 @@ pub mod error;
 pub mod model;
 pub mod namespace;
 pub mod pagination;
+pub mod public_key;
 pub mod table;
 pub mod tag;
 
