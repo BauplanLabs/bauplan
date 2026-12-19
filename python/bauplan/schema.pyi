@@ -1,525 +1,1065 @@
 from datetime import datetime
-from typing import Final, final
-from uuid import UUID
+from pathlib import Path
+from typing import Final, Generic, Literal, TypeVar, final
 
+import pyarrow
 from typing_extensions import disjoint_base
 
 __all__ = [
-    "Actor",
     "Branch",
+    "CallerIdentity",
     "Commit",
-    "DAGEdge",
-    "DAGNode",
-    "DetachedRef",
+    "CommitRef",
+    "CreateTableKind",
+    "Diagnostic",
+    "DiffChange",
+    "DiffEntry",
+    "Entity",
+    "IteratorAtCommit",
+    "IteratorBetweenCommits",
     "Job",
-    "JobContext",
+    "JobCheck",
     "JobKind",
-    "JobLogEvent",
-    "JobLogLevel",
-    "JobLogStream",
-    "JobState",
+    "JobStatus",
+    "JobWithTasks",
+    "MergeStrategy",
     "Namespace",
+    "NamespaceAtCommit",
+    "NamespaceIdentifier",
+    "NamespaceWithCommit",
     "PartitionField",
-    "Ref",
-    "RefType",
+    "PartitionTransform",
+    "QueryDetails",
+    "RunDetails",
+    "SourceRef",
     "Table",
-    "TableField",
+    "TableAtCommit",
+    "TableIdentifier",
     "TableKind",
+    "TableWithCommit",
     "Tag",
+    "Task",
+    "TaskArtifact",
+    "TaskKind",
+    "TaskStats",
+    "TaskStatus",
 ]
 
+_T = TypeVar("_T")
+
 @final
-class Actor:
+class Branch:
     """
-    An actor (author or committer) in a commit.
+    A data branch, used to isolate data changes before merging into main.
     """
     @property
-    def email(self, /) -> str | None:
+    def commit_hash(self, /) -> str:
         """
-        The actor's email address.
+        The hash of the commit the branch points to.
+        """
+    @property
+    def created_at(self, /) -> datetime:
+        """
+        When the branch was created.
         """
     @property
     def name(self, /) -> str:
         """
-        The actor's name.
+        The name of the branch.
+        """
+    @property
+    def updated_at(self, /) -> datetime:
+        """
+        When the branch last moved.
         """
 
 @final
-class Branch(Ref):
+class CallerIdentity:
     """
-    A data branch, used to isolate data changes before merging into main.
+    The identity the client acts as.
     """
+    @property
+    def username(self, /) -> str:
+        """
+        The username of the caller.
+        """
 
 @final
 class Commit:
     """
-    A commit in the catalog.
+    A commit in the catalog history.
     """
     @property
-    def author(self, /) -> Actor | None:
-        """The first author of the commit."""
-    @property
-    def authored_date(self, /) -> datetime:
+    def author_email(self, /) -> str | None:
         """
-        The date the commit was authored.
+        The author's email, if known.
         """
     @property
-    def authors(self, /) -> list[Actor]:
+    def author_name(self, /) -> str:
         """
-        The authors of the commit.
-        """
-    @property
-    def body(self, /) -> str | None:
-        """The body of the commit message. `None` if the message has no body."""
-    @property
-    def committed_date(self, /) -> datetime:
-        """
-        The date the commit was committed.
+        The author's display name.
         """
     @property
-    def committer(self, /) -> Actor:
+    def authored_at(self, /) -> datetime:
         """
-        The committer of the commit.
-        """
-    @property
-    def message(self, /) -> str | None:
-        """
-        The commit message.
+        When the commit was authored.
         """
     @property
-    def parent_hashes(self, /) -> list[str]:
+    def committed_at(self, /) -> datetime:
         """
-        The parent commit hashes.
-        """
-    @property
-    def parent_merge_ref(self, /) -> Branch | None:
-        """For merge commits, the branch that was merged in (second parent). `None` for regular commits."""
-    @property
-    def parent_ref(self, /) -> Ref:
-        """
-        The parent ref.
+        When the commit was committed.
         """
     @property
-    def properties(self, /) -> dict[str, str]:
+    def committer_email(self, /) -> str | None:
         """
-        Custom properties on the commit.
-        """
-    @property
-    def ref(self, /) -> Ref:
-        """
-        The ref (branch, tag, or detached) this commit is on.
+        The committer's email, if known.
         """
     @property
-    def signed_off_by(self, /) -> list[Actor]:
+    def committer_name(self, /) -> str:
         """
-        Actors who signed off on the commit.
-        """
-    @property
-    def subject(self, /) -> str | None:
-        """The subject line of the commit message."""
-
-@final
-class DAGEdge:
-    """
-    A dependency between two `DAGNode` instances, representing dataflow.
-    """
-    @property
-    def destination_model(self, /) -> str:
-        """
-        The destination model ID.
+        The committer's display name.
         """
     @property
-    def source_model(self, /) -> str | None:
+    def hash(self, /) -> str:
         """
-        The source model ID. `None` when the data source is a table scan rather than another model's output.
-        """
-
-@final
-class DAGNode:
-    """
-    A node in the job DAG (a model).
-    """
-    @property
-    def id(self, /) -> str:
-        """The unique identifier for this node (model)."""
-    @property
-    def name(self, /) -> str:
-        """The model name."""
-
-@final
-class DetachedRef(Ref):
-    """
-    A ref not attached to a branch or tag, pointing directly to a commit hash.
-    """
-
-@final
-class Job:
-    """
-    The record of running a pipeline, query, or an import (see `bauplan.schema.JobKind` for all job kinds).
-    """
-    @property
-    def created_at(self, /) -> datetime | None:
-        """
-        When the job was created.
+        The commit hash.
         """
     @property
-    def error_message(self, /) -> str | None:
+    def merge_parent_hash(self, /) -> str | None:
         """
-        Error message for failed jobs, when available.
-        """
-    @property
-    def finished_at(self, /) -> datetime | None:
-        """
-        When the job finished (successfully or not).
-        """
-    @property
-    def id(self, /) -> str:
-        """
-        The unique identifier for this job.
-        """
-    @property
-    def kind(self, /) -> JobKind:
-        """
-        The type of job (query, run, import, etc.).
-        """
-    @property
-    def runner(self, /) -> str:
-        """
-        The runner instance assigned to execute this job.
-        """
-    @property
-    def started_at(self, /) -> datetime | None:
-        """
-        When the job started executing.
-        """
-    @property
-    def status(self, /) -> JobState:
-        """
-        The job's current state.
-        """
-    @property
-    def human_readable_status(self, /) -> str:
-        """
-        A human-readable status string (e.g. "running", "complete").
-        """
-    @property
-    def user(self, /) -> str:
-        """
-        The user who submitted the job.
-        """
-
-@final
-class JobContext:
-    """
-    The working context of a job, including its ref, DAG, code snapshot, and logs.
-    """
-    @property
-    def dag_edges(self, /) -> list[DAGEdge]: ...
-    @property
-    def dag_nodes(self, /) -> list[DAGNode]: ...
-    @property
-    def error_message(self, /) -> str | None: ...
-    @property
-    def id(self, /) -> str: ...
-    @property
-    def logs(self, /) -> list[JobLogEvent]: ...
-    @property
-    def project_id(self, /) -> str | None: ...
-    @property
-    def project_name(self, /) -> str | None: ...
-    @property
-    def ref(self, /) -> str | None: ...
-    @property
-    def snapshot_dict(self, /) -> dict[str, str]: ...
-    @property
-    def sql_query(self, /) -> str | None: ...
-    @property
-    def tx_ref(self, /) -> str | None: ...
-
-@final
-class JobKind:
-    """
-    The kind/type of a job.
-    """
-
-    EXTERNAL_TABLE_CREATE: Final[JobKind]
-    IMPORT_PLAN_APPLY: Final[JobKind]
-    IMPORT_PLAN_CREATE: Final[JobKind]
-    QUERY: Final[JobKind]
-    RUN: Final[JobKind]
-    TABLE_IMPORT: Final[JobKind]
-    TABLE_PLAN_CREATE: Final[JobKind]
-    TABLE_PLAN_CREATE_APPLY: Final[JobKind]
-    UNSPECIFIED: Final[JobKind]
-    def __eq__(self, value: object, /) -> bool: ...
-    def __int__(self, /) -> int: ...
-    def __ne__(self, value: object, /) -> bool: ...
-
-@final
-class JobLogEvent:
-    """
-    A single log message from a job execution. When you output logs within a Python model, they are persisted as `JobLogEvent`s.
-    """
-    @property
-    def level(self, /) -> JobLogLevel:
-        """
-        The log level (ERROR, WARN, DEBUG, INFO, TRACE).
+        The hash of the commit merged in, only on merge commits.
         """
     @property
     def message(self, /) -> str:
         """
-        The log message.
+        The full commit message.
         """
     @property
-    def stream(self, /) -> JobLogStream:
+    def parent_hash(self, /) -> str | None:
         """
-        The output stream (STDOUT, STDERR).
+        The parent commit hash, `None` only on the root commit.
+        """
+    @property
+    def properties(self, /) -> dict[str, str]:
+        """
+        The properties of the commit.
+        """
+    @property
+    def title(self, /) -> str:
+        """
+        The commit title, the first line of the message.
         """
 
 @final
-class JobLogLevel:
+class CommitRef:
     """
-    The severity level of a log event.
+    A commit in a catalog.
+    """
+    @property
+    def catalog(self, /) -> str: ...
+    @property
+    def commit_hash(self, /) -> str: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
+
+@disjoint_base
+class CreateTableKind:
+    """
+    The kind of a new table. It is one of `CreateTableKind.IcebergManaged` or
+    `CreateTableKind.IcebergExternal`.
+    """
+    @final
+    class IcebergExternal(CreateTableKind):
+        """
+        A read-only iceberg table whose metadata and data files live outside
+        bauplan.
+        """
+
+        __match_args__: Final = ("metadata_location",)
+        def __new__(
+            cls, /, metadata_location: str
+        ) -> CreateTableKind.IcebergExternal: ...
+        @property
+        def metadata_location(self, /) -> str:
+            """
+            The location of the metadata file, in object storage and outside
+            the warehouse.
+            """
+
+    @final
+    class IcebergManaged(CreateTableKind):
+        """
+        An empty iceberg table that bauplan manages.
+        """
+
+        __match_args__: Final = ("schema", "partitions", "doc")
+        def __new__(
+            cls,
+            /,
+            schema: pyarrow.Schema,
+            partitions: list[PartitionField] = ...,
+            doc: str | None = None,
+        ) -> CreateTableKind.IcebergManaged: ...
+        @property
+        def doc(self, /) -> str | None:
+            """
+            The documentation of the table.
+            """
+        @property
+        def partitions(self, /) -> list[PartitionField]:
+            """
+            The partition fields.
+            """
+        @property
+        def schema(self, /) -> pyarrow.Schema:
+            """
+            The columns of the table, a `pyarrow.Schema`.
+            """
+
+@final
+class Diagnostic:
+    """
+    An error, warning or tip about the submitted code.
+    """
+    @property
+    def help(self, /) -> str | None: ...
+    @property
+    def kind(self, /) -> Literal["error", "warning", "tip"]: ...
+    @property
+    def message(self, /) -> str: ...
+    @property
+    def source(self, /) -> list[SourceRef]: ...
+
+@disjoint_base
+class DiffChange:
+    """
+    How an entity changes from `from_ref` to `to_ref`. It is one of
+    `DiffChange.Added`, `DiffChange.Removed`, `DiffChange.Changed`,
+    `DiffChange.Renamed` or `DiffChange.Unknown`.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    @final
+    class Added(DiffChange):
+        """
+        Only at `to_ref`.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> DiffChange.Added: ...
+
+    @final
+    class Changed(DiffChange):
+        """
+        At both refs, but it changed.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> DiffChange.Changed: ...
+
+    @final
+    class Removed(DiffChange):
+        """
+        Only at `from_ref`.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> DiffChange.Removed: ...
+
+    @final
+    class Renamed(DiffChange):
+        """
+        At `to_ref` with a new name.
+        """
+
+        __match_args__: Final = ("from_name",)
+        def __new__(cls, /, from_name: str) -> DiffChange.Renamed: ...
+        @property
+        def from_name(self, /) -> str:
+            """
+            The name at `from_ref`.
+            """
+
+    @final
+    class Unknown(DiffChange):
+        """
+        A kind of change this client does not know yet.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> DiffChange.Unknown: ...
+
+@final
+class DiffEntry:
+    """
+    A table or a namespace that differs between the two refs, and how.
+    """
+    @property
+    def change(self, /) -> DiffChange:
+        """
+        How it changes from `from_ref` to `to_ref`.
+        """
+    @property
+    def entity(self, /) -> Entity:
+        """
+        The table or the namespace.
+        """
+
+@disjoint_base
+class Entity:
+    """
+    An entity of the catalog, like a table or a namespace.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    @final
+    class Namespace(Entity):
+        """
+        A namespace.
+        """
+
+        __match_args__: Final = ("name",)
+        def __new__(cls, /, name: str) -> Entity.Namespace: ...
+        @property
+        def name(self, /) -> str:
+            """
+            The name of the namespace.
+            """
+
+    @final
+    class Table(Entity):
+        """
+        A table.
+        """
+
+        __match_args__: Final = ("name",)
+        def __new__(cls, /, name: str) -> Entity.Table: ...
+        @property
+        def name(self, /) -> str:
+            """
+            The full name of the table, `namespace.table`.
+            """
+
+    @final
+    class Unknown(Entity):
+        """
+        A kind of entity this client does not know yet.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> Entity.Unknown: ...
+
+@final
+class IteratorAtCommit(Generic[_T]):
+    """
+    An iterator that reads all its pages at one commit, so the list does not
+    change if the ref moves.
+    """
+    def __iter__(self, /) -> IteratorAtCommit[_T]: ...
+    def __next__(self, /) -> _T: ...
+    @property
+    def commit_hash(self, /) -> str:
+        """
+        The hash of the commit the list is read at.
+        """
+
+@final
+class IteratorBetweenCommits(Generic[_T]):
+    """
+    An iterator that reads all its pages at the same two commits, so the
+    diff does not change if the refs move.
+    """
+    def __iter__(self, /) -> IteratorBetweenCommits[_T]: ...
+    def __next__(self, /) -> _T: ...
+    @property
+    def from_commit_hash(self, /) -> str:
+        """
+        The hash of the commit at `from_ref`.
+        """
+    @property
+    def to_commit_hash(self, /) -> str:
+        """
+        The hash of the commit at `to_ref`.
+        """
+
+@disjoint_base
+class Job:
+    """
+    A pipeline run or a SQL query.
+    """
+    @property
+    def created_at(self, /) -> datetime:
+        """
+        When the job was created.
+        """
+    @property
+    def deadline(self, /) -> datetime | None:
+        """
+        When the job must stop, if a deadline was set.
+        """
+    @property
+    def diagnostics(self, /) -> list[Diagnostic]:
+        """
+        Diagnostics from the planner.
+        """
+    @property
+    def failed_task_id(self, /) -> str | None:
+        """
+        The ID of one of the tasks that failed.
+        """
+    @property
+    def failure(self, /) -> Literal["planning", "task", "internal", "unknown"] | None:
+        """
+        Why the job failed, if it did.
+        """
+    @property
+    def finished_at(self, /) -> datetime | None:
+        """
+        When the job finished.
+        """
+    @property
+    def id(self, /) -> str:
+        """
+        The job ID.
+        """
+    @property
+    def kind(self, /) -> JobKind:
+        """
+        The kind of job.
+        """
+    @property
+    def priority(self, /) -> int:
+        """
+        The priority of the job, from 1 to 10, where 10 is the highest.
+        """
+    @property
+    def query(self, /) -> QueryDetails | None:
+        """
+        The query details, or `None` for other jobs.
+        """
+    @property
+    def run(self, /) -> RunDetails | None:
+        """
+        The run details, or `None` for other jobs.
+        """
+    @property
+    def status(self, /) -> JobStatus:
+        """
+        The current status of the job.
+        """
+
+@final
+class JobCheck:
+    """
+    The result of checking a project without creating a job.
+    """
+    @property
+    def diagnostics(self, /) -> list[Diagnostic]:
+        """
+        Errors, warnings and tips from the planner.
+        """
+    @property
+    def success(self, /) -> bool:
+        """
+        Whether the planner could plan the project.
+        """
+
+@final
+class JobKind:
+    """
+    The kind of a job.
     """
 
-    DEBUG: Final[JobLogLevel]
-    ERROR: Final[JobLogLevel]
-    INFO: Final[JobLogLevel]
-    TRACE: Final[JobLogLevel]
-    WARN: Final[JobLogLevel]
+    QUERY: Final[JobKind]
+    RUN: Final[JobKind]
+    UNKNOWN: Final[JobKind]
     def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
     def __int__(self, /) -> int: ...
     def __ne__(self, value: object, /) -> bool: ...
 
 @final
-class JobLogStream:
+class JobStatus:
     """
-    The output stream of a log event.
+    The execution status of a job.
     """
 
-    STDERR: Final[JobLogStream]
-    STDOUT: Final[JobLogStream]
+    CANCELLED: Final[JobStatus]
+    CANCELLING: Final[JobStatus]
+    COMPLETED: Final[JobStatus]
+    FAILED: Final[JobStatus]
+    RUNNING: Final[JobStatus]
+    UNKNOWN: Final[JobStatus]
     def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
     def __int__(self, /) -> int: ...
     def __ne__(self, value: object, /) -> bool: ...
 
 @final
-class JobState:
+class JobWithTasks(Job):
     """
-    The execution state of a job.
+    A job with its execution plan.
     """
+    @property
+    def tasks(self, /) -> list[Task]: ...
 
-    ABORT: Final[JobState]
-    COMPLETE: Final[JobState]
-    FAIL: Final[JobState]
-    NOT_STARTED: Final[JobState]
-    OTHER: Final[JobState]
-    RUNNING: Final[JobState]
-    UNSPECIFIED: Final[JobState]
+@disjoint_base
+class MergeStrategy:
+    """
+    How a merge applies the changes of the source. `MergeStrategy.Squash` makes
+    one commit with all the changes, and it takes an optional commit `message`.
+    """
     def __eq__(self, value: object, /) -> bool: ...
-    def __int__(self, /) -> int: ...
+    def __hash__(self, /) -> int: ...
     def __ne__(self, value: object, /) -> bool: ...
+    @final
+    class Squash(MergeStrategy):
+        """
+        One commit with all the changes of the source.
+        """
 
-@final
+        __match_args__: Final = ("message",)
+        def __new__(cls, /, message: str | None = None) -> MergeStrategy.Squash: ...
+        @property
+        def message(self, /) -> str | None:
+            """
+            Optional, the commit message. Without it, the commit message is
+            `Merge {from_ref} into {into_branch}`.
+            """
+
+@disjoint_base
 class Namespace:
     """
-    A container for organizing tables.
+    A namespace is a container for organizing tables.
     """
     @property
     def name(self, /) -> str:
         """
-        The namespace name.
+        The name of the namespace.
+        """
+
+@final
+class NamespaceAtCommit(Namespace):
+    """
+    A namespace at a ref.
+    """
+    @property
+    def commit_hash(self, /) -> str:
+        """
+        The hash of the commit the namespace was read at.
+        """
+
+@final
+class NamespaceWithCommit(Namespace):
+    """
+    A namespace returned by a write.
+    """
+    @property
+    def commit(self, /) -> Commit:
+        """
+        The head of the target branch after the write.
+        """
+
+@final
+class NamespaceIdentifier:
+    """
+    A namespace in a list. A namespace is a container for organizing tables.
+    """
+    @property
+    def name(self, /) -> str:
+        """
+        The name of the namespace.
         """
 
 @final
 class PartitionField:
     """
-    A partition field on a table.
+    A partition field of a table.
     """
+    def __new__(cls, /, name: str, transform: PartitionTransform) -> PartitionField: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
+    def __ne__(self, value: object, /) -> bool: ...
     @property
     def name(self, /) -> str:
         """
-        The partition field name.
+        The field the table is partitioned by.
         """
     @property
-    def transform(self, /) -> str:
+    def transform(self, /) -> PartitionTransform:
         """
-        The partition transform (e.g. "day", "month", "identity").
+        The partition transform.
         """
 
 @disjoint_base
-class Ref:
+class PartitionTransform:
     """
-    A reference to a branch, tag, or commit, as returned by API operations.
+    How a partition field derives its value from the column. It is one of
+    `PartitionTransform.Identity`, `PartitionTransform.Year`,
+    `PartitionTransform.Month`, `PartitionTransform.Day`,
+    `PartitionTransform.Hour`, `PartitionTransform.Bucket`,
+    `PartitionTransform.Truncate`, `PartitionTransform.Void` or
+    `PartitionTransform.Unknown`.
     """
-    @property
-    def hash(self, /) -> str:
-        """The hash of the branch or tag."""
-    @property
-    def name(self, /) -> str:
-        """The name of the branch or tag."""
-    @property
-    def type(self, /) -> RefType:
-        """The type of the ref, either 'BRANCH', 'TAG', or 'DETACHED'."""
-
-@final
-class RefType:
-    """
-    The type of a ref.
-    """
-
-    BRANCH: Final[RefType]
-    DETACHED: Final[RefType]
-    TAG: Final[RefType]
     def __eq__(self, value: object, /) -> bool: ...
-    def __int__(self, /) -> int: ...
+    def __hash__(self, /) -> int: ...
     def __ne__(self, value: object, /) -> bool: ...
+    @final
+    class Bucket(PartitionTransform):
+        """
+        A hash of the value, in `num_buckets` buckets.
+        """
+
+        __match_args__: Final = ("num_buckets",)
+        def __new__(cls, /, num_buckets: int) -> PartitionTransform.Bucket: ...
+        @property
+        def num_buckets(self, /) -> int:
+            """
+            The number of buckets.
+            """
+
+    @final
+    class Day(PartitionTransform):
+        """
+        The day of a date or a timestamp.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Day: ...
+
+    @final
+    class Hour(PartitionTransform):
+        """
+        The hour of a timestamp.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Hour: ...
+
+    @final
+    class Identity(PartitionTransform):
+        """
+        The value of the column.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Identity: ...
+
+    @final
+    class Month(PartitionTransform):
+        """
+        The month of a date or a timestamp.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Month: ...
+
+    @final
+    class Truncate(PartitionTransform):
+        """
+        The value truncated to `width`.
+        """
+
+        __match_args__: Final = ("width",)
+        def __new__(cls, /, width: int) -> PartitionTransform.Truncate: ...
+        @property
+        def width(self, /) -> int:
+            """
+            The width to truncate to.
+            """
+
+    @final
+    class Unknown(PartitionTransform):
+        """
+        A transform this client does not know yet.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Unknown: ...
+
+    @final
+    class Void(PartitionTransform):
+        """
+        Always null, for a partition field that is no longer used.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Void: ...
+
+    @final
+    class Year(PartitionTransform):
+        """
+        The year of a date or a timestamp.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> PartitionTransform.Year: ...
 
 @final
+class QueryDetails:
+    """
+    A SQL query and the commit it reads from.
+    """
+    @property
+    def sql(self, /) -> str: ...
+    @property
+    def catalog(self, /) -> str | None: ...
+    @property
+    def ref(self, /) -> str | None: ...
+    @property
+    def namespace(self, /) -> str | None: ...
+    @property
+    def base_commit(self, /) -> CommitRef | None:
+        """
+        The commit resolved at planning time, if known.
+        """
+    @property
+    def parameters(self, /) -> dict[str, object]: ...
+    @property
+    def cache(self, /) -> bool: ...
+
+@final
+class RunDetails:
+    """
+    A pipeline run and the commits it reads and writes.
+    """
+    @property
+    def snapshot_id(self, /) -> str: ...
+    @property
+    def catalog(self, /) -> str | None: ...
+    @property
+    def ref(self, /) -> str | None: ...
+    @property
+    def namespace(self, /) -> str | None: ...
+    @property
+    def base_commit(self, /) -> CommitRef | None:
+        """
+        The commit resolved at planning time, if known.
+        """
+    @property
+    def parameters(self, /) -> dict[str, object]: ...
+    @property
+    def cache(self, /) -> bool: ...
+    @property
+    def dry_run(self, /) -> bool: ...
+    @property
+    def skip_expectations(self, /) -> bool: ...
+    @property
+    def preview(self, /) -> bool: ...
+    @property
+    def live(self, /) -> bool: ...
+    @property
+    def commit_message(self, /) -> str | None: ...
+    @property
+    def expected_head(self, /) -> str | None: ...
+    @property
+    def transaction_branch(self, /) -> str | None: ...
+    @property
+    def commit(self, /) -> CommitRef | None:
+        """
+        The commit produced by the run, if any.
+        """
+
+@final
+class SourceRef:
+    """
+    A location in a source file.
+    """
+    @property
+    def filepath(self, /) -> Path: ...
+    @property
+    def label(self, /) -> str: ...
+    @property
+    def span(self, /) -> tuple[int, int]:
+        """
+        Start and end byte offsets, excluding the end.
+        """
+
+@disjoint_base
 class Table:
     """
     A table in the lake.
     """
     @property
-    def fqn(self, /) -> str:
+    def created_at(self, /) -> datetime | None:
         """
-        The fully qualified name: `namespace.name`.
-        """
-    @property
-    def comment(self, /) -> str | None:
-        """
-        The table documentation, carried as the `comment` table property.
-        """
-    def is_managed(self, /) -> bool:
-        """
-        Whether this is a managed table.
-        """
-    def is_external(self, /) -> bool:
-        """
-        Whether this is an external table.
+        When the table was created, only for the tables that record it.
         """
     @property
-    def current_schema_id(self, /) -> int | None:
+    def doc(self, /) -> str | None:
         """
-        The current Iceberg schema ID.
-        """
-    @property
-    def current_snapshot_id(self, /) -> int | None:
-        """
-        The current Iceberg snapshot ID.
-        """
-    @property
-    def fields(self, /) -> list[TableField]:
-        """
-        The fields in the table schema.
-        """
-    @property
-    def id(self, /) -> UUID:
-        """
-        The table ID.
+        The documentation of the table.
         """
     @property
     def kind(self, /) -> TableKind:
         """
-        The table type.
-        """
-    @property
-    def last_updated_at(self, /) -> datetime:
-        """
-        The timestamp when the table was last updated.
-        """
-    @property
-    def metadata_location(self, /) -> str:
-        """
-        The URI of the Iceberg metadata file.
+        The kind of table and, when known, the location of its metadata file.
         """
     @property
     def name(self, /) -> str:
         """
-        The table name.
-        """
-    @property
-    def namespace(self, /) -> str:
-        """
-        The table namespace.
+        The full name of the table, `namespace.table`.
         """
     @property
     def partitions(self, /) -> list[PartitionField]:
         """
-        The partition fields on the table.
-        """
-    @property
-    def properties(self, /) -> dict[str, str]:
-        """
-        Table properties.
+        The partition fields.
         """
     @property
     def records(self, /) -> int | None:
         """
-        The number of records in the table.
+        The number of records, if the current snapshot has the totals.
+        """
+    @property
+    def schema(self, /) -> pyarrow.Schema:
+        """
+        The schema of the table, a `pyarrow.Schema`.
         """
     @property
     def size(self, /) -> int | None:
         """
-        The size of the table.
+        The size of the data files in bytes, if the current snapshot has the
+        totals.
         """
     @property
-    def snapshots(self, /) -> int | None:
+    def updated_at(self, /) -> datetime:
         """
-        The number of snapshots.
+        When the table was last written.
         """
 
 @final
-class TableField:
+class TableAtCommit(Table):
     """
-    A field in a table schema.
+    A table at a ref.
     """
     @property
-    def doc(self, /) -> str | None:
+    def commit_hash(self, /) -> str:
         """
-        The field documentation.
+        The hash of the commit the table was read at.
+        """
+
+@final
+class TableWithCommit(Table):
+    """
+    A table returned by a write.
+    """
+    @property
+    def commit(self, /) -> Commit:
+        """
+        The head of the target branch after the write.
+        """
+
+@final
+class TableIdentifier:
+    """
+    A table in a list.
+    """
+    @property
+    def name(self, /) -> str:
+        """
+        The full name of the table, `namespace.table`.
+        """
+
+@disjoint_base
+class TableKind:
+    """
+    The kind of a table. It is one of `TableKind.IcebergManaged`,
+    `TableKind.IcebergExternal`, `TableKind.IcebergExternalParquet` or
+    `TableKind.Unknown`. All of them except `TableKind.Unknown` have the
+    `metadata_location` of the table.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    @final
+    class IcebergExternal(TableKind):
+        """
+        A read-only iceberg table whose metadata and data files live outside
+        bauplan.
+        """
+
+        __match_args__: Final = ("metadata_location",)
+        def __new__(cls, /, metadata_location: str) -> TableKind.IcebergExternal: ...
+        @property
+        def metadata_location(self, /) -> str:
+            """
+            The location of the current metadata file.
+            """
+
+    @final
+    class IcebergExternalParquet(TableKind):
+        """
+        A read-only iceberg table whose metadata bauplan writes, over parquet
+        files that live outside bauplan.
+        """
+
+        __match_args__: Final = ("metadata_location",)
+        def __new__(
+            cls, /, metadata_location: str
+        ) -> TableKind.IcebergExternalParquet: ...
+        @property
+        def metadata_location(self, /) -> str:
+            """
+            The location of the current metadata file.
+            """
+
+    @final
+    class IcebergManaged(TableKind):
+        """
+        An iceberg table whose files bauplan writes and owns.
+        """
+
+        __match_args__: Final = ("metadata_location",)
+        def __new__(cls, /, metadata_location: str) -> TableKind.IcebergManaged: ...
+        @property
+        def metadata_location(self, /) -> str:
+            """
+            The location of the current metadata file.
+            """
+
+    @final
+    class Unknown(TableKind):
+        """
+        A kind this client does not know yet.
+        """
+
+        __match_args__: Final = ()
+        def __new__(cls, /) -> TableKind.Unknown: ...
+
+@final
+class Tag:
+    """
+    A human-readable name that points to a specific commit in the data lake.
+    Tags are often used to mark important milestones in the data lake
+    history, such as releases or experiments.
+    """
+    @property
+    def commit_hash(self, /) -> str:
+        """
+        The hash of the commit the tag points to.
         """
     @property
-    def id(self, /) -> int:
+    def created_at(self, /) -> datetime:
         """
-        The field ID.
+        When the tag was created.
         """
     @property
     def name(self, /) -> str:
         """
-        The field name.
+        The name of the tag.
         """
     @property
-    def required(self, /) -> bool:
+    def updated_at(self, /) -> datetime:
         """
-        Whether the field is required.
-        """
-    @property
-    def type(self, /) -> str:
-        """
-        The field type.
+        When the tag was last updated.
         """
 
 @final
-class TableKind:
+class Task:
     """
-    The kind of table entry.
+    A task in a job's execution plan.
+    """
+    @property
+    def created_at(self, /) -> datetime: ...
+    @property
+    def description(self, /) -> str: ...
+    @property
+    def error(self, /) -> Diagnostic | None:
+        """
+        The diagnostic for a failure in user code.
+        """
+    @property
+    def exit_code(self, /) -> int | None: ...
+    @property
+    def failure(
+        self, /
+    ) -> Literal["user", "expectation_failed", "internal", "unknown"] | None: ...
+    @property
+    def finished_at(self, /) -> datetime | None: ...
+    @property
+    def id(self, /) -> str: ...
+    @property
+    def inputs(self, /) -> list[TaskArtifact]: ...
+    @property
+    def kind(self, /) -> TaskKind: ...
+    @property
+    def longbow_public_key(self, /) -> str | None:
+        """
+        The Longbow public key. Only returned in the job creation response,
+        to stream stdout and stderr for runs with `live` enabled or to fetch
+        query results.
+        """
+    @property
+    def outputs(self, /) -> list[TaskArtifact]: ...
+    @property
+    def provenance(self, /) -> list[SourceRef]:
+        """
+        The declarations in the code snapshot the task derives from.
+        """
+    @property
+    def scheduled_at(self, /) -> datetime | None: ...
+    @property
+    def started_at(self, /) -> datetime | None: ...
+    @property
+    def stats(self, /) -> TaskStats: ...
+    @property
+    def status(self, /) -> TaskStatus: ...
+
+@final
+class TaskArtifact:
+    """
+    An artifact a task reads or writes.
+    """
+    @property
+    def id(self, /) -> str: ...
+    @property
+    def schema(self, /) -> pyarrow.Schema:
+        """
+        The schema of the artifact, a `pyarrow.Schema`.
+        """
+
+@final
+class TaskKind:
+    """
+    The kind of a task.
     """
 
-    ExternalTable: Final[TableKind]
-    """
-    An external table.
-    """
-    Table: Final[TableKind]
-    """
-    A managed table.
-    """
+    PYTHON_EXPECTATION: Final[TaskKind]
+    PYTHON_MODEL: Final[TaskKind]
+    SQL: Final[TaskKind]
+    TABLE_WRITE: Final[TaskKind]
+    UNKNOWN: Final[TaskKind]
     def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
     def __int__(self, /) -> int: ...
     def __ne__(self, value: object, /) -> bool: ...
 
 @final
-class Tag(Ref):
+class TaskStats:
     """
-    A human-readable name that points to a specific commit in the data lake. Tags are often used to mark important milestones in the data lake history, such as releases or experiments.
+    Resource usage of a task. Unavailable metrics are `None`.
     """
+    @property
+    def cpu_time_ms(self, /) -> int | None: ...
+    @property
+    def memory_avg_bytes(self, /) -> int | None: ...
+    @property
+    def memory_peak_bytes(self, /) -> int | None: ...
+
+@final
+class TaskStatus:
+    """
+    The status of a task.
+    """
+
+    CACHED: Final[TaskStatus]
+    CANCELLED: Final[TaskStatus]
+    COMPLETED: Final[TaskStatus]
+    FAILED: Final[TaskStatus]
+    PENDING: Final[TaskStatus]
+    RUNNING: Final[TaskStatus]
+    UNKNOWN: Final[TaskStatus]
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self, /) -> int: ...
+    def __int__(self, /) -> int: ...
+    def __ne__(self, value: object, /) -> bool: ...

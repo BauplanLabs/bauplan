@@ -6,79 +6,126 @@ use std::{collections::HashMap, path::PathBuf};
 
 use pyo3::{exceptions::PyNotImplementedError, prelude::*};
 
-use self::state::RunState;
-use super::{Client, namespace::NamespaceArg, refs::RefArg};
+use super::Client;
+use super::job::{PyJobCheck, PyJobWithTasks};
 
 #[pymethods]
 #[expect(unused_variables)]
 impl Client {
-    /// Run a Bauplan project and return the state of the run. This is the equivalent of
-    /// running through the CLI the `bauplan run` command.
+    /// Check a project for errors and warnings without running it.
+    ///
+    /// ```python
+    /// #! client = bauplan.Client()
+    /// result = client.check("./etl_pipelines/daily_sales", ref="username.dev_branch")
+    /// print(result.diagnostics)
+    /// ```
+    ///
+    /// Parameters:
+    ///     project_dir: The directory containing `bauplan_project.yml` or `bauplan_project.yaml`.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Parameters for SQL and Python models.
+    ///     skip_expectations: Whether to exclude expectations from the plan.
+    /// Returns:
+    ///     A `bauplan.schema.JobCheck` with any errors, warnings and tips from the planner.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot check the project.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
+    #[pyo3(signature = (
+        project_dir: "str",
+        r#ref: "str",
+        *,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+        skip_expectations: "bool" = false,
+    ) -> "JobCheck")]
+    fn check(
+        &self,
+        project_dir: PathBuf,
+        r#ref: String,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        skip_expectations: bool,
+    ) -> PyResult<PyJobCheck> {
+        Err(PyNotImplementedError::new_err(
+            "check is not implemented yet",
+        ))
+    }
+
+    /// Run a Bauplan project and return the job and its tasks.
     ///
     /// ## Examples
     ///
     /// ```python
     /// #! client = bauplan.Client()
-    /// # Run a daily sales pipeline on a dev branch, and if successful and data is good, merge to main
-    /// run_state = client.run(
-    ///     project_dir='./etl_pipelines/daily_sales',
+    /// job = client.run(
+    ///     project_dir="./etl_pipelines/daily_sales",
     ///     ref="username.dev_branch",
-    ///     namespace='sales_analytics',
+    ///     namespace="sales_analytics",
     /// )
-    ///
-    /// if str(run_state.job_status).lower() != "success":
-    ///     raise RuntimeError(f"{run_state.job_id} failed: {run_state.job_status} - {run_state.error}")
+    /// print(job.status)
     /// ```
     ///
     /// Parameters:
-    ///     project_dir: The directory of the project (where the `bauplan_project.yml` or `bauplan_project.yaml` file is located).
-    ///     ref: The ref, branch name or tag name from which to run the project.
-    ///     namespace: The Namespace to run the job in. If not set, the job will be run in the default namespace.
-    ///     parameters: Parameters for templating into SQL or Python models.
-    ///     cache: Whether to enable caching for the run. Defaults to True. Set to False to disable caching.
-    ///     transaction: Whether to enable transaction mode for the run. Defaults to True. Set to False to disable transaction mode.
-    ///     dry_run: Whether to enable or disable dry-run mode for the run; models are not materialized.
-    ///     strict: Whether failing expectations fail the run. Defaults to True. Set to False to disable strict mode.
-    ///     preview: Whether to enable or disable preview mode for the run.
-    ///     args: Additional arguments (optional).
-    ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 3600 seconds.
-    ///     detach: Whether to detach the run and return immediately instead of blocking on log streaming.
+    ///     project_dir: The directory containing `bauplan_project.yml` or `bauplan_project.yaml`.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     namespace: The namespace to run the project in. Defaults to `bauplan`.
+    ///     parameters: Parameters for SQL and Python models.
+    ///     cache: Whether to reuse cached task outputs.
+    ///     dry_run: Whether to run the project without materializing models.
+    ///     skip_expectations: Whether to run the project without executing expectations.
+    ///     preview: Whether to preview intermediate results.
+    ///     detach: Whether to return immediately without waiting for the run to finish.
+    ///     commit_message: Optional, the commit message. Without it, the server writes one for the operation.
+    ///     expected_head: Optional, commit only if the branch points to this commit hash.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `5`.
+    ///     timeout_seconds: How long the run may take, in seconds. Defaults to `3600`. Set to `None` for no deadline.
     /// Returns:
-    ///     `bauplan.state.RunState`: The state of the run.
+    ///     A `bauplan.schema.JobWithTasks` object.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.BranchHeadChangedError`: if the branch does not point to `expected_head`.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot run the project.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
     #[pyo3(signature = (
         project_dir: "str",
+        r#ref: "str",
         *,
-        r#ref: "str | Ref | None" = None,
-        namespace: "str | Namespace | None" = None,
-        parameters: "dict[str, str | int | float | bool | None] | None" = None,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
         cache: "bool" = true,
-        transaction: "bool" = true,
-        dry_run: "bool | None" = None,
-        strict: "bool" = true,
-        preview: "str | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
+        dry_run: "bool" = false,
+        skip_expectations: "bool" = false,
+        preview: "bool" = false,
         detach: "bool" = false,
-    ) -> "RunState")]
+        commit_message: "str | None" = None,
+        expected_head: "str | None" = None,
+        priority: "int" = 5,
+        timeout_seconds: "int | None" = 3600,
+    ) -> "JobWithTasks")]
     #[allow(clippy::too_many_arguments)]
     fn run(
         &self,
         project_dir: PathBuf,
-        r#ref: Option<RefArg>,
-        namespace: Option<NamespaceArg>,
+        r#ref: String,
+        namespace: Option<String>,
         parameters: Option<HashMap<String, Py<PyAny>>>,
         cache: bool,
-        transaction: bool,
-        dry_run: Option<bool>,
-        strict: bool,
-        preview: Option<&str>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
+        dry_run: bool,
+        skip_expectations: bool,
+        preview: bool,
         detach: bool,
-    ) -> PyResult<RunState> {
+        commit_message: Option<String>,
+        expected_head: Option<String>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
+    ) -> PyResult<Py<PyJobWithTasks>> {
         Err(PyNotImplementedError::new_err("run is not implemented yet"))
     }
 }

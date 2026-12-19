@@ -13,170 +13,122 @@ def client() -> bauplan.Client:
 
 
 def test_dry_run(client: bauplan.Client):
-    state = client.run(
+    job = client.run(
         project_dir="tests/fixtures/simple_taxi_dag",
+        ref="main",
         dry_run=True,
-        cache=False,
     )
 
-    assert state.job_id is not None
-    assert state.job_status == "SUCCESS"
-    assert state.error is None
-    assert state.ctx is not None
-    assert state.ctx.dry_run is True
-    assert state.ctx.cache is False
-    assert state.ctx.transaction is True
-    assert state.ctx.strict is True
+    assert isinstance(job, bauplan.schema.JobWithTasks)
+    assert job.status == bauplan.JobStatus.COMPLETED
+    assert job.failure is None
+    assert job.finished_at is not None
+    assert job.run is not None
+    assert job.run.dry_run is True
+    assert job.run.cache is True
 
 
 @pytest.mark.parametrize(
-    "strict,expected_status", [(True, "FAILED"), (False, "SUCCESS")]
+    "skip_expectations,expected_status",
+    [(False, bauplan.JobStatus.FAILED), (True, bauplan.JobStatus.COMPLETED)],
 )
-def test_strict_expectation(
-    client: bauplan.Client, strict: bool, expected_status: str
+def test_skip_expectations(
+    client: bauplan.Client, skip_expectations: bool, expected_status: bauplan.JobStatus
 ) -> None:
-    """Check that strict mode controls whether a failing expectation fails the run."""
-    state = client.run(
+    job = client.run(
         project_dir="tests/fixtures/failing_expectation",
+        ref="main",
         dry_run=True,
         cache=False,
-        strict=strict,
+        skip_expectations=skip_expectations,
     )
 
-    assert state.ctx.strict is strict
-    assert state.job_status == expected_status
+    assert job.status == expected_status
 
 
-@pytest.mark.parametrize("option", ["strict", "cache", "transaction"])
+@pytest.mark.parametrize("option", ["dry_run", "cache", "skip_expectations", "preview"])
 @pytest.mark.parametrize("value", [None, "on", "off"])
 def test_run_rejects_non_boolean(
     client: bauplan.Client, option: str, value: Any
 ) -> None:
     """Reject legacy strings and None before submitting a run."""
     with pytest.raises(TypeError):
-        client.run(project_dir="tests/fixtures/failing_expectation", **{option: value})
-
-
-@pytest.mark.parametrize("cache,transaction", [(True, False), (False, True)])
-def test_run_modes(client: bauplan.Client, cache: bool, transaction: bool) -> None:
-    """Check that cache and transaction modes are independent boolean settings."""
-    state = client.run(
-        project_dir="tests/fixtures/simple_taxi_dag",
-        dry_run=True,
-        cache=cache,
-        transaction=transaction,
-    )
-
-    assert state.job_status == "SUCCESS"
-    assert state.ctx.cache is cache
-    assert state.ctx.transaction is transaction
-
-
-def test_dry_run_duration(client: bauplan.Client):
-    state = client.run(
-        project_dir="tests/fixtures/simple_taxi_dag",
-        dry_run=True,
-    )
-
-    assert state.ended_at_ns is not None
-    assert state.duration is not None
-    assert state.duration > 0
-    assert state.duration_ns is not None
-    assert state.duration_ns > 0
-    assert state.ctx.cache is True
-    assert state.ctx.transaction is True
+        client.run(
+            project_dir="tests/fixtures/failing_expectation",
+            ref="main",
+            **{option: value},
+        )
 
 
 def test_dry_run_tasks(client: bauplan.Client):
-    state = client.run(
+    job = client.run(
         project_dir="tests/fixtures/simple_taxi_dag",
+        ref="main",
         dry_run=True,
         cache=False,
     )
 
-    assert len(state.tasks_started) > 0
-    assert len(state.tasks_stopped) > 0
+    assert any(task.started_at is not None for task in job.tasks)
+    assert any(task.finished_at is not None for task in job.tasks)
 
 
 def test_detach(client: bauplan.Client):
-    state = client.run(
+    job = client.run(
         project_dir="tests/fixtures/simple_taxi_dag",
+        ref="main",
         dry_run=True,
         cache=False,
         detach=True,
     )
 
-    assert state.job_id is not None
-    assert state.job_status is None
-    assert state.ended_at_ns is None
-    assert state.ctx.detach is True
+    assert isinstance(job, bauplan.schema.JobWithTasks)
+    assert job.id
 
     # Poll until the detached job finishes.
     for _ in range(120):
-        job = client.get_job(state.job_id)
-        if job.status not in (bauplan.JobState.RUNNING, bauplan.JobState.NOT_STARTED):
+        job = client.get_job(job.id)
+        if job.status in (
+            bauplan.JobStatus.COMPLETED,
+            bauplan.JobStatus.CANCELLED,
+            bauplan.JobStatus.FAILED,
+        ):
             break
         time.sleep(1)
 
-    assert job.status == bauplan.JobState.COMPLETE
+    assert job.run is not None
+    assert job.run.dry_run is True
+    assert job.run.cache is False
+    assert job.run.commit is None
+    assert job.status == bauplan.JobStatus.COMPLETED
+    assert all(isinstance(task, bauplan.schema.Task) for task in job.tasks)
 
 
 def test_cancel_job(client: bauplan.Client):
-    state = client.run(
+    job = client.run(
         project_dir="tests/fixtures/long_running_dag",
+        ref="main",
         cache=False,
         detach=True,
         dry_run=True,
     )
 
-    assert state.job_id is not None
     time.sleep(3)
-    client.cancel_job(state.job_id)
+    cancelled = client.cancel_job(job.id)
+    assert cancelled.id == job.id
+    assert cancelled.status in (
+        bauplan.JobStatus.CANCELLING,
+        bauplan.JobStatus.CANCELLED,
+    )
 
     # Poll until the job finishes.
     for _ in range(120):
-        job = client.get_job(state.job_id)
-        if job.status not in (bauplan.JobState.RUNNING, bauplan.JobState.NOT_STARTED):
+        job = client.get_job(job.id)
+        if job.status in (
+            bauplan.JobStatus.COMPLETED,
+            bauplan.JobStatus.CANCELLED,
+            bauplan.JobStatus.FAILED,
+        ):
             break
         time.sleep(1)
 
-    assert job.status == bauplan.JobState.ABORT
-
-
-def test_get_job_logs(client: bauplan.Client):
-    state = client.run(
-        project_dir="tests/fixtures/simple_taxi_dag",
-        dry_run=True,
-        cache=False,
-    )
-
-    assert state.job_id is not None
-    assert state.job_status == "SUCCESS"
-
-    logs = client.get_job_logs(state.job_id)
-
-    assert len(logs) > 0
-    assert any("===> Normalizing model <===" in log.message for log in logs)
-
-
-def test_job_context_snapshot(client: bauplan.Client):
-    # TODO: For some reason, this is timing out ocassionally in automated tests.
-    client = bauplan.Client(client_timeout=60)
-    state = client.run(
-        project_dir="tests/fixtures/simple_taxi_dag",
-        dry_run=True,
-        cache=False,
-    )
-
-    assert state.job_id is not None
-    ctx = client.get_job_context(state.job_id, include_snapshot=True)
-
-    assert ctx.id == state.job_id
-    assert len(ctx.snapshot_dict) > 0
-
-    assert "models.py" in ctx.snapshot_dict
-    assert "bauplan_project.yml" in ctx.snapshot_dict
-    assert "query_model.sql" in ctx.snapshot_dict
-
-    assert "normalize_data" in ctx.snapshot_dict["models.py"]
-    assert "taxi_fhvhv" in ctx.snapshot_dict["query_model.sql"]
+    assert job.status == bauplan.JobStatus.CANCELLED
