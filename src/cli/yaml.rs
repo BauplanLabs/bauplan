@@ -3,11 +3,7 @@ use std::{io, path::Path};
 use anyhow::bail;
 use nondestructive::yaml;
 
-/// Load a YAML file, apply edits via a closure, and write it back. The
-/// closure receives a mutable reference to the parsed document.
-///
-/// Edits made in this way will be nondestructive, ie they will not affect
-/// whitespace or comments.
+/// Edit a YAML file and write it back in block style.
 pub(crate) fn edit(
     path: &Path,
     f: impl FnOnce(&mut yaml::Document) -> anyhow::Result<()>,
@@ -20,7 +16,7 @@ pub(crate) fn edit(
 
     f(&mut doc)?;
 
-    let mut res = doc.to_string();
+    let mut res = doc.pretty(&yaml::Format::new()).to_string();
     if !res.ends_with('\n') {
         res.push('\n');
     }
@@ -53,7 +49,9 @@ pub(crate) fn mapping_at_path<'a>(
     };
 
     for &key in path {
-        if current.as_ref().get(key).is_none() {
+        // We treat empty sections like `parameters:` as missing because
+        // YAML parses them as null instead of an empty mapping.
+        if current.as_ref().get(key).is_none_or(|v| v.is_null()) {
             let _ = current.insert(key, yaml::Separator::Auto).make_mapping();
         }
 
@@ -71,7 +69,7 @@ pub(crate) fn upsert_str(m: &mut yaml::MappingMut<'_>, key: &str, value: &str) {
     if let Some(mut v) = m.get_mut(key) {
         v.set_string(value);
     } else {
-        m.insert_str(key, value);
+        m.insert_string(key, value);
     }
 }
 
@@ -107,7 +105,7 @@ mod tests {
     fn mapping_at_path_start_empty() -> anyhow::Result<()> {
         let mut doc = yaml::from_slice("null")?;
         let mut m = mapping_at_path(&mut doc, &["a", "b", "c"])?;
-        m.insert_str("key", "value");
+        m.insert_string("key", "value");
 
         let output = doc.to_string();
         let parsed: serde_yaml::Value = serde_yaml::from_str(&output)?;
@@ -118,9 +116,9 @@ mod tests {
 
     #[test]
     fn mapping_at_path_create() -> anyhow::Result<()> {
-        let mut doc = yaml::from_slice("root: 1\n")?;
+        let mut doc = yaml::from_slice("root: 1\na:\n")?;
         let mut m = mapping_at_path(&mut doc, &["a", "b", "c"])?;
-        m.insert_str("key", "value");
+        m.insert_string("key", "value");
 
         let output = doc.to_string();
         let parsed: serde_yaml::Value = serde_yaml::from_str(&output)?;
@@ -139,7 +137,7 @@ top:
 ";
         let mut doc = yaml::from_slice(input)?;
         let mut m = mapping_at_path(&mut doc, &["top", "nested"])?;
-        m.insert_str("added", "hello");
+        m.insert_string("added", "hello");
 
         let output = doc.to_string();
         assert!(output.contains("existing: 42"));

@@ -4,9 +4,6 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use base64::Engine;
-use rsa::sha2::Sha256;
-use rsa::{Oaep, RsaPublicKey};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
@@ -28,8 +25,6 @@ pub enum ProjectError {
     Parse(#[from] serde_yaml::Error),
     #[error("failed to create archive")]
     Zip(#[from] zip::result::ZipError),
-    #[error("encryption failed")]
-    Encryption(#[from] rsa::Error),
     #[error("invalid glob pattern")]
     Glob(#[from] globset::Error),
     #[error("failed to resolve include paths")]
@@ -54,8 +49,6 @@ pub enum ParameterType {
     Int,
     Float,
     Bool,
-    Secret,
-    Vault,
 }
 
 impl std::fmt::Display for ParameterType {
@@ -65,8 +58,6 @@ impl std::fmt::Display for ParameterType {
             Self::Int => write!(f, "int"),
             Self::Float => write!(f, "float"),
             Self::Bool => write!(f, "bool"),
-            Self::Secret => write!(f, "secret"),
-            Self::Vault => write!(f, "vault"),
         }
     }
 }
@@ -79,37 +70,6 @@ pub enum ParameterValue {
     Int(i64),
     Float(f64),
     Bool(bool),
-    Secret {
-        key: String,
-        encrypted_value: String,
-    },
-    Vault(String),
-}
-
-impl ParameterValue {
-    /// Create an encrypted parameter value. The key_name is just metadata,
-    /// usually an AWS KMS ARN.
-    ///
-    /// The encoded value takes the form {project_id}={value}, which pins the
-    /// secret to the project so that users can't copy paste (for some reason).
-    pub fn encrypt_secret(
-        key_name: String,
-        key: &RsaPublicKey,
-        project_id: Uuid,
-        value: impl AsRef<str>,
-    ) -> Result<Self, ProjectError> {
-        use base64::engine::general_purpose::STANDARD;
-
-        let value = format!("{}={}", project_id.as_hyphenated(), value.as_ref());
-
-        let padding = Oaep::new::<Sha256>();
-        let secret = key.encrypt(&mut rand::thread_rng(), padding, value.as_bytes())?;
-        let encrypted_value = STANDARD.encode(secret);
-        Ok(ParameterValue::Secret {
-            key: key_name,
-            encrypted_value,
-        })
-    }
 }
 
 impl std::fmt::Debug for ParameterValue {
@@ -119,8 +79,6 @@ impl std::fmt::Debug for ParameterValue {
             Self::Int(i) => write!(f, "{i:?}"),
             Self::Float(v) => write!(f, "{v:?}"),
             Self::Bool(b) => write!(f, "{b:?}"),
-            Self::Secret { .. } => write!(f, "***********"),
-            Self::Vault(v) => write!(f, "{v}"),
         }
     }
 }
@@ -132,8 +90,6 @@ impl std::fmt::Display for ParameterValue {
             Self::Int(i) => write!(f, "{}", i),
             Self::Float(v) => write!(f, "{}", v),
             Self::Bool(b) => write!(f, "{}", b),
-            Self::Secret { .. } => write!(f, "***********"),
-            Self::Vault(v) => write!(f, "{}", v),
         }
     }
 }
@@ -153,18 +109,13 @@ pub struct ParameterDefault {
     /// A description of the parameter for humans.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The key used to decrypt the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key: Option<String>,
 }
 
 struct DisplayDefaultValue<'a>(&'a ParameterDefault);
 
 impl std::fmt::Display for DisplayDefaultValue<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.0.param_type == ParameterType::Secret {
-            write!(f, "***********")
-        } else if let Some(v) = self.0.default.as_ref() {
+        if let Some(v) = self.0.default.as_ref() {
             write!(f, "{}", serde_yaml::to_string(v).unwrap().trim())
         } else {
             write!(f, "-")
@@ -187,13 +138,6 @@ impl ParameterDefault {
             ParameterType::Int => ParameterValue::Int(value.as_i64().ok_or_else(err)?),
             ParameterType::Float => ParameterValue::Float(value.as_f64().ok_or_else(err)?),
             ParameterType::Bool => ParameterValue::Bool(value.as_bool().ok_or_else(err)?),
-            ParameterType::Vault => {
-                ParameterValue::Vault(value.as_str().ok_or_else(err)?.to_owned())
-            }
-            ParameterType::Secret => ParameterValue::Secret {
-                key: self.key.clone().ok_or_else(err)?,
-                encrypted_value: value.as_str().ok_or_else(err)?.to_owned(),
-            },
         };
 
         Ok(Some(v))
@@ -205,33 +149,15 @@ impl ParameterDefault {
         match (value, self.param_type) {
             (ParameterValue::Str(s), ParameterType::Str) => {
                 self.default = Some(serde_yaml::Value::String(s));
-                self.key = None;
             }
             (ParameterValue::Int(i), ParameterType::Int) => {
                 self.default = Some(serde_yaml::Value::Number(i.into()));
-                self.key = None;
             }
             (ParameterValue::Float(f), ParameterType::Float) => {
                 self.default = Some(serde_yaml::Value::Number(f.into()));
-                self.key = None;
             }
             (ParameterValue::Bool(b), ParameterType::Bool) => {
                 self.default = Some(serde_yaml::Value::Bool(b));
-                self.key = None;
-            }
-            (
-                ParameterValue::Secret {
-                    key,
-                    encrypted_value: value,
-                },
-                ParameterType::Secret,
-            ) => {
-                self.default = Some(serde_yaml::Value::String(value));
-                self.key = Some(key);
-            }
-            (ParameterValue::Vault(v), ParameterType::Vault) => {
-                self.default = Some(serde_yaml::Value::String(v));
-                self.key = None;
             }
             (v, t) => {
                 return Err(ProjectError::InvalidParameterValue(v.to_string(), t));
@@ -241,8 +167,7 @@ impl ParameterDefault {
         Ok(())
     }
 
-    /// Create a `Display`able representation of the default value. This will
-    /// obscure secret values.
+    /// Format the default value for display.
     pub fn display_default(&self) -> impl std::fmt::Display {
         DisplayDefaultValue(self)
     }
