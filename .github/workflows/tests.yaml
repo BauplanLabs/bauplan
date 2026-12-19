@@ -34,7 +34,7 @@ jobs:
 
       - run: mise x -- just test
         env:
-          BAUPLAN_API_ENDPOINT: https://api.use1.aqa.bauplanlabs.com
+          BAUPLAN_API_ENDPOINT: https://api.aqa.bauplanlabs.com
           BAUPLAN_API_KEY: ${{ secrets.BAUPLAN_API_KEY }}
 
   # This just checks that bauplan-longbow compiles for wasm.

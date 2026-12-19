@@ -1,13 +1,8 @@
-from datetime import datetime
 from typing import final
-
-from bauplan.schema import JobLogEvent
 
 __all__ = [
     "ExternalTableCreateContext",
     "ExternalTableCreateState",
-    "RunExecutionContext",
-    "RunState",
     "TableCreatePlanApplyState",
     "TableCreatePlanContext",
     "TableCreatePlanState",
@@ -60,137 +55,6 @@ class ExternalTableCreateState:
     def job_status(self, /) -> str | None:
         """
         The final status string (e.g. `"SUCCESS"`, `"FAILED"`).
-        """
-
-@final
-class RunExecutionContext:
-    """
-    The execution context for a run, capturing the parameters that were
-    used to launch it.
-    """
-    @property
-    def cache(self, /) -> bool:
-        """
-        Whether caching was enabled for the run.
-        """
-    @property
-    def debug(self, /) -> bool:
-        """
-        Whether debug logging was enabled for the run.
-        """
-    @property
-    def detach(self, /) -> bool:
-        """
-        Whether the run was submitted in detached (background) mode.
-        """
-    @property
-    def dry_run(self, /) -> bool:
-        """
-        Whether the run was a dry run (no models materialized).
-        """
-    @property
-    def namespace(self, /) -> str:
-        """
-        Namespace the run materialized models into.
-        """
-    @property
-    def preview(self, /) -> str:
-        """
-        Preview mode used for the run (`"on"`, `"off"`, `"head"`, `"tail"`).
-        """
-    @property
-    def project_dir(self, /) -> str:
-        """
-        Local project directory that was packaged and submitted.
-        """
-    @property
-    def ref(self, /) -> str:
-        """
-        Ref (branch or tag) the run was executed against.
-        """
-    @property
-    def snapshot_id(self, /) -> str:
-        """
-        Identifier of the immutable project snapshot that the server executed.
-        """
-    @property
-    def snapshot_uri(self, /) -> str:
-        """
-        URI locating the project snapshot that the server executed.
-        """
-    @property
-    def strict(self, /) -> bool:
-        """
-        Whether to enable or disable strict schema validation. When true, runtime warnings such as
-        failing expectations or invalid column outputs fail the run.
-        """
-    @property
-    def transaction(self, /) -> bool:
-        """
-        Whether transaction mode was enabled. When true, all models are
-        materialized on a temporary branch and merged atomically on success.
-        """
-
-@final
-class RunState:
-    """
-    The state of a completed (or failed) run, including logs, timing, and
-    per-task lifecycle events.
-    """
-    @property
-    def ctx(self, /) -> RunExecutionContext:
-        """
-        The execution context for the run.
-        """
-    @property
-    def duration(self, /) -> float | None:
-        """
-        Duration in seconds, or None if the run hasn't ended.
-        """
-    @property
-    def duration_ns(self, /) -> int | None:
-        """
-        Duration in nanoseconds, or None if the run hasn't ended.
-        """
-    @property
-    def ended_at_ns(self, /) -> int | None:
-        """
-        Epoch nanoseconds when the run ended, if it has.
-        """
-    @property
-    def error(self, /) -> str | None:
-        """
-        Error message, if the run failed.
-        """
-    @property
-    def job_id(self, /) -> str | None:
-        """
-        The job ID assigned by the server.
-        """
-    @property
-    def job_status(self, /) -> str | None:
-        """
-        The final status string (e.g. "SUCCESS", "FAILED").
-        """
-    @property
-    def started_at_ns(self, /) -> int:
-        """
-        Epoch nanoseconds when the run started.
-        """
-    @property
-    def tasks_started(self, /) -> dict[str, datetime]:
-        """
-        Per-task start times, keyed by task ID.
-        """
-    @property
-    def tasks_stopped(self, /) -> dict[str, datetime]:
-        """
-        Per-task stop times, keyed by task ID.
-        """
-    @property
-    def user_logs(self, /) -> list[JobLogEvent]:
-        """
-        User log messages emitted during the run.
         """
 
 @final

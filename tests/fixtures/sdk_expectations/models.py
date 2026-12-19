@@ -10,7 +10,6 @@ from bauplan import (
     TableSchema,
     TimestampMicroUTC,
 )
-from bauplan.standard_expectations import expect_column_all_null
 
 
 class QueryModelSchema(TableSchema):
@@ -59,7 +58,7 @@ def test_trip_miles_mean(
         Model("query_model", projection_schema=TripMilesPushdown),
     ],
 ) -> bool:
-    return expect_column_all_null(data, "trip_miles")
+    return data["trip_miles"].null_count == data.num_rows
 
 
 @bauplan.model(materialization_strategy="NONE")
