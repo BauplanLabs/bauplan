@@ -4,7 +4,7 @@ use anyhow::Result;
 fn config_set_writes_supported_profile_settings() -> Result<()> {
     let home = tempfile::tempdir()?;
     let api_key = "bpln_test_key";
-    let api_endpoint = "https://api.use1.adev.bauplanlabs.com";
+    let api_endpoint = "https://api.adev.bauplanlabs.com";
     let active_branch = "feature";
 
     config_set(&home, "active_branch", active_branch);

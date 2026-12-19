@@ -23,10 +23,10 @@ use crate::cli::{KeyValue, Priority};
   bauplan query --no-trunc \"SELECT * FROM wide_table\"
 "))]
 pub(crate) struct QueryArgs {
-    /// SQL query. Column and table names are case-sensitive
+    /// SQL query in the DataFusion dialect. Column and table names are case-sensitive
     pub sql: Option<String>,
-    /// Ref or branch name to run query against [default: active branch]
-    #[arg(short, long)]
+    /// Branch, tag or full commit hash to run the query against [default: active branch]
+    #[arg(short, long, alias = "branch")]
     pub r#ref: Option<String>,
     /// Namespace to run the query in
     #[arg(short, long)]
@@ -46,10 +46,20 @@ pub(crate) struct QueryArgs {
     /// Do not truncate output
     #[arg(long)]
     pub no_trunc: bool,
-    /// Extra arguments as key=value pairs (repeatable)
-    #[arg(short, long, action = clap::ArgAction::Append)]
-    pub arg: Vec<KeyValue>,
+    /// Set a query parameter. Format: key=value. Can be used multiple times.
+    #[arg(long, action = clap::ArgAction::Append)]
+    pub param: Vec<KeyValue>,
     /// Set the job priority (1-10, where 10 is highest priority)
-    #[arg(long)]
-    pub priority: Option<Priority>,
+    #[arg(long, default_value = "7")]
+    pub priority: Priority,
+    /// How long the job may take, in seconds
+    #[arg(
+        long,
+        default_value = "600",
+        default_value_if("no_timeout", "true", None)
+    )]
+    pub timeout_seconds: Option<u32>,
+    /// Run without a deadline
+    #[arg(long, conflicts_with = "timeout_seconds")]
+    pub no_timeout: bool,
 }
