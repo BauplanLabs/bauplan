@@ -94,11 +94,6 @@ impl Profile {
         http::HeaderValue::try_from(format!("Bearer {api_key}")).map_err(|_| Error::InvalidApiKey)
     }
 
-    /// Validate the profile.
-    pub fn validate(&self) -> Result<(), Error> {
-        self.authorization().map(|_| ())
-    }
-
     /// Load the given profile from the Bauplan configuration file (usually
     /// ~/.bauplan/config.yaml). If no configuration file is present, then the
     /// configuration will be loaded solely from the environment.

@@ -2,43 +2,33 @@
 
 use std::time;
 
-use pyo3::{exceptions::PyValueError, prelude::*};
+use pyo3::{
+    exceptions::{PyOverflowError, PyValueError},
+    prelude::*,
+};
+use ureq::middleware::MiddlewareNext;
 
 mod branch;
+mod caller_identity;
 mod commit;
+mod diff;
 mod exceptions;
-mod info;
 pub(crate) mod job;
 mod namespace;
 mod paginate;
 mod query;
-mod refs;
 mod run;
 mod schema;
 mod state;
 mod table;
 mod tag;
 
-use crate::{ApiError, ApiErrorKind, ApiRequest, ApiResponse, Profile};
+use bauplan_api::{
+    branch::BranchApiClient, caller_identity::CallerIdentityApiClient, catalog_ref::RefApiClient,
+    job::JobApiClient, namespace::NamespaceApiClient, table::TableApiClient, tag::TagApiClient,
+};
 
-#[derive(Debug, thiserror::Error)]
-enum ClientError {
-    #[error("error building request")]
-    Validation(#[from] http::Error),
-    #[error("transport error: {0}")]
-    Transport(#[from] ureq::Error),
-    #[error(transparent)]
-    Api(#[from] ApiError),
-}
-
-impl ClientError {
-    pub(crate) fn kind(&self) -> Option<&ApiErrorKind> {
-        match self {
-            ClientError::Api(ae) => ae.kind(),
-            _ => None,
-        }
-    }
-}
+use crate::Profile;
 
 /// A client for the Bauplan API.
 ///
@@ -48,11 +38,8 @@ impl ClientError {
 /// import bauplan
 /// client = bauplan.Client()
 ///
-/// # query the table and return result set as an arrow Table
-/// my_table = client.query('SELECT avg(Age) AS average_age FROM bauplan.titanic limit 1', ref='main')
-///
-/// # efficiently cast the table to a pandas DataFrame
-/// df = my_table.to_pandas()
+/// result = client.query("SELECT avg(Age) AS average_age FROM bauplan.titanic", ref="main")
+/// table = result.to_arrow().read_all()
 /// ```
 ///
 /// #### Notes on authentication
@@ -80,27 +67,43 @@ impl ClientError {
 ///
 /// #### Handling Exceptions
 ///
-/// Catalog operations (branch, tag, namespace and table methods) raise a subclass of
-/// `bauplan.exceptions.BauplanHTTPError` matching the HTTP status code:
+/// When the API reports an error we recognize, we raise a subclass of
+/// `bauplan.exceptions.BauplanAPIError`, such as `TableNotFoundError`.
+/// Each method lists the ones it raises, and every method can also raise
+/// `InternalError` and `ServiceUnavailableError`.
 ///
-/// - 400: `bauplan.exceptions.BadRequestError` (e.g. `InvalidRefError`)
-/// - 401: `bauplan.exceptions.UnauthorizedError`
-/// - 403: `bauplan.exceptions.ForbiddenError`
-/// - 404: `bauplan.exceptions.NotFoundError` (e.g. `TableNotFoundError`)
-/// - 405: `bauplan.exceptions.MethodNotAllowedError`
-/// - 409: `bauplan.exceptions.ConflictError` (e.g. `MergeConflictError`)
-/// - 429: `bauplan.exceptions.TooManyRequestsError`
-/// - 500: `bauplan.exceptions.InternalError`
-/// - 502: `bauplan.exceptions.BadGatewayError`
-/// - 503: `bauplan.exceptions.ServiceUnavailableError`
-/// - 504: `bauplan.exceptions.GatewayTimeoutError`
+/// We raise Python's built-in `TimeoutError` if the client times out during
+/// an HTTP request or while opening the query result stream. Catch it
+/// separately from `bauplan.exceptions.BauplanError`.
 ///
-/// Jobs like `run` and `import_data` return a state object instead. A failed job doesn't
-/// raise; check `state.job_status` and `state.error`. `bauplan.exceptions.BauplanJobError`
-/// is only raised if the job can't be submitted or times out.
+/// Every HTTP error is a `bauplan.exceptions.BauplanStatusError`, with the `status` of
+/// the response. For an error without a type we know, like a 502 from a proxy or an
+/// error added after this release, we raise `BauplanStatusError` itself. To retry a
+/// temporary error, catch `BauplanStatusError` and check its `status`, like 502, 503
+/// or 504.
 ///
-/// `query`, `scan` and `query_to_*` return the results directly and raise
-/// `bauplan.exceptions.BauplanQueryError` if the query fails.
+/// If planning a run or query fails, `bauplan.exceptions.PlanningFailedError`
+/// gives you the `job_id` and `diagnostics`.
+///
+/// When you wait for a job with `run(detach=False)`, `wait_for_job`, `query` or
+/// `query_to_*`, we raise `bauplan.exceptions.JobFailedError` if the job fails
+/// or `bauplan.exceptions.JobCancelledError` if it's cancelled. The server
+/// also cancels jobs that exceed their deadline. Use `get_job` to inspect
+/// a job in any state.
+///
+/// If the query completed but we can't open, read or export its results,
+/// we raise `bauplan.exceptions.QueryResultError`. Once you pass the stream
+/// to an Arrow library, that library reports any errors while reading it.
+///
+/// All three exceptions inherit from `bauplan.exceptions.BauplanJobError`
+/// and include the job and its tasks in `exc.job`.
+///
+/// If the server reports a final status this client doesn't recognize, we
+/// raise `bauplan.exceptions.BauplanJobError` itself with the job in `exc.job`.
+///
+/// HTTP errors, client-side timeouts and filesystem errors can still raise
+/// their usual exceptions. When available, `exc.job` contains the last known
+/// state of the job. Use `get_job()` to retrieve its current state.
 ///
 /// #### Logging
 ///
@@ -114,16 +117,16 @@ impl ClientError {
 /// logging.getLogger("bauplan").setLevel(logging.DEBUG)
 ///
 /// client = bauplan.Client()
-/// client.query("SELECT count(*) FROM titanic", ref="main")
+/// client.query("SELECT count(*) FROM bauplan.titanic", ref="main").to_arrow().read_all()
 /// ```
 ///
 /// #### Pagination
 ///
-/// Methods like `get_branches` and `get_tables` return a lazy paginating iterator:
+/// Methods like `list_branches` and `list_tables` return a lazy paginating iterator:
 ///
 /// ```python
 /// #! client = bauplan.Client()
-/// for branch in client.get_branches():
+/// for branch in client.list_branches():
 ///     ...
 /// ```
 ///
@@ -132,26 +135,30 @@ impl ClientError {
 /// ```python
 /// #! client = bauplan.Client()
 /// # Don't do this!
-/// branches = list(client.get_branches())
+/// branches = list(client.list_branches())
 /// ```
 ///
 /// ## Examples
 ///
 /// ```python
 /// #! client = bauplan.Client()
-/// state = client.run("./my_pipeline")
-/// if state.job_status != "SUCCESS":
-///     ...
+/// job = client.run("./my_pipeline", ref="username.dev_branch")
+/// try:
+///     job = client.wait_for_job(job.id)
+/// except bauplan.exceptions.JobFailedError as exc:
+///     print(exc.job.failure)
 /// ```
 ///
 /// Parameters:
-///     profile: The Bauplan config profile name to use to determine api_key.
-///     api_key: Your unique Bauplan API key; mutually exclusive with `profile`. If not provided, fetch precedence is 1) environment `BAUPLAN_API_KEY` 2) ~/.bauplan/config.yaml
-///     client_timeout: The client timeout in seconds for all the requests.
-///     config_file_path: The path to the Bauplan config file to use. If not provided, ~/.bauplan/config.yaml will be used. Note that this disables any environment-based configuration.
+///     profile: The name of the Bauplan configuration profile to use.
+///     config_file_path: The path to the Bauplan config file. If not provided, we use ~/.bauplan/config.yaml. If provided, we ignore environment variables.
+///     api_key: Your Bauplan API key. If not provided, we use `BAUPLAN_API_KEY`, then the key configured in the profile.
+///     catalog: The name of the catalog to use. If not provided, we use `BAUPLAN_CATALOG`, then the catalog configured in the profile, then `default`.
+///     client_timeout: Timeout in seconds for each HTTP request. Must be positive. Defaults to `30`.
 #[pyclass(module = "bauplan")]
 pub(crate) struct Client {
     pub(crate) profile: Profile,
+    /// Every request through it carries the api key.
     pub(crate) agent: ureq::Agent,
 }
 
@@ -159,18 +166,26 @@ pub(crate) struct Client {
 impl Client {
     #[new]
     #[pyo3(signature = (
-            profile = None,
-            api_key = None,
-            client_timeout = None,
-            config_file_path = None,
-        ))]
-    #[allow(clippy::too_many_arguments)]
+        *,
+        profile = None,
+        config_file_path = None,
+        api_key = None,
+        catalog = None,
+        client_timeout = 30,
+    ))]
     fn new(
         profile: Option<&str>,
-        api_key: Option<String>,
-        client_timeout: Option<u64>,
         config_file_path: Option<&str>,
+        api_key: Option<String>,
+        catalog: Option<String>,
+        client_timeout: i64,
     ) -> PyResult<Self> {
+        if client_timeout <= 0 {
+            return Err(PyValueError::new_err("client_timeout must be positive"));
+        }
+        let client_timeout = u32::try_from(client_timeout)
+            .map_err(|_| PyOverflowError::new_err("client_timeout is too large"))?;
+
         let profile = if let Some(p) = config_file_path {
             Profile::read(p, profile)
         } else if let Some(name) = profile {
@@ -185,46 +200,72 @@ impl Client {
         if let Some(api_key) = api_key {
             profile = profile.with_api_key(api_key);
         }
+        if let Some(catalog) = catalog {
+            profile = profile.with_catalog(catalog);
+        }
 
-        profile
-            .validate()
+        let authorization = profile
+            .authorization()
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
-        // TODO: The old PySDK had DEFAULT_API_CALL_TIMEOUT_SECONDS = 30.
-        // This is almost certainly way too long.
-        let client_timeout = client_timeout
-            .map(time::Duration::from_secs)
-            .unwrap_or(time::Duration::from_secs(30));
+        let middleware = move |mut req: http::Request<ureq::SendBody<'_>>,
+                               next: MiddlewareNext<'_>| {
+            req.headers_mut()
+                .insert(http::header::AUTHORIZATION, authorization.clone());
+            next.handle(req)
+        };
 
         let cfg = ureq::config::Config::builder()
+            // Allows error responses to be parsed.
             .http_status_as_error(false)
             .tls_config(
                 ureq::tls::TlsConfig::builder()
                     .root_certs(ureq::tls::RootCerts::PlatformVerifier)
                     .build(),
             )
-            .timeout_global(Some(client_timeout));
+            .user_agent(&profile.user_agent)
+            .timeout_global(Some(time::Duration::from_secs(client_timeout.into())))
+            .middleware(middleware);
         let agent = ureq::Agent::new_with_config(cfg.build());
 
         Ok(Self { profile, agent })
     }
 }
 
-#[allow(clippy::result_large_err)]
-fn roundtrip<T: ApiRequest>(
-    py: Python<'_>,
-    req: T,
-    profile: &Profile,
-    agent: &ureq::Agent,
-) -> Result<T::Response, ClientError>
-where
-    T::Response: Send,
-{
-    let req = req.into_request(profile)?;
-    py.detach(|| {
-        let resp = agent.run(req)?.map(ureq::Body::into_reader);
-        Ok(<T::Response as ApiResponse>::from_response(resp)?)
-    })
+impl Client {
+    fn branches(&self) -> BranchApiClient {
+        BranchApiClient::with_transport(self.profile.api_endpoint.to_string(), self.agent.clone())
+    }
+
+    fn caller_identity(&self) -> CallerIdentityApiClient {
+        CallerIdentityApiClient::with_transport(
+            self.profile.api_endpoint.to_string(),
+            self.agent.clone(),
+        )
+    }
+
+    fn jobs(&self) -> JobApiClient {
+        JobApiClient::with_transport(self.profile.api_endpoint.to_string(), self.agent.clone())
+    }
+
+    fn namespaces(&self) -> NamespaceApiClient {
+        NamespaceApiClient::with_transport(
+            self.profile.api_endpoint.to_string(),
+            self.agent.clone(),
+        )
+    }
+
+    fn tables(&self) -> TableApiClient {
+        TableApiClient::with_transport(self.profile.api_endpoint.to_string(), self.agent.clone())
+    }
+
+    fn tags(&self) -> TagApiClient {
+        TagApiClient::with_transport(self.profile.api_endpoint.to_string(), self.agent.clone())
+    }
+
+    fn refs(&self) -> RefApiClient {
+        RefApiClient::with_transport(self.profile.api_endpoint.to_string(), self.agent.clone())
+    }
 }
 
 #[pymodule]
@@ -234,6 +275,8 @@ mod _internal {
     // Client
     #[pymodule_export]
     use super::Client;
+    #[pymodule_export]
+    use super::query::QueryResult;
 
     // Submodules
     #[pymodule_export]
@@ -242,16 +285,6 @@ mod _internal {
     use super::schema::schema;
     #[pymodule_export]
     use super::state::state;
-
-    // Info
-    #[pymodule_export]
-    use super::info::PyInfoState as InfoState;
-    #[pymodule_export]
-    use super::info::PyOrganizationInfo as OrganizationInfo;
-    #[pymodule_export]
-    use super::info::PyRunnerNodeInfo as RunnerNodeInfo;
-    #[pymodule_export]
-    use super::info::PyUserInfo as UserInfo;
 
     // Register submodules in sys.modules so that
     // `from bauplan._internal.schema import X` works.
