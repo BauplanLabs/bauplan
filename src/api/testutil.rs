@@ -29,23 +29,8 @@ pub(crate) fn roundtrip<T: ApiRequest>(req: T) -> Result<T::Response, ApiError> 
     T::Response::from_response(resp.map(ureq::Body::into_reader))
 }
 
-/// Get the username for the test profile via the gRPC info endpoint.
 pub(crate) fn test_username() -> &'static str {
-    use crate::grpc;
-
-    static USERNAME: OnceLock<String> = OnceLock::new();
-    USERNAME.get_or_init(|| {
-        let profile = test_profile();
-
-        let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
-
-        rt.block_on(async {
-            let mut client = grpc::Client::new_lazy(profile, time::Duration::from_secs(30))
-                .expect("Failed to create gRPC client");
-
-            client.username().await.expect("Failed to get username")
-        })
-    })
+    unimplemented!("caller identity is not implemented yet")
 }
 
 /// Generate a unique name for test resources.

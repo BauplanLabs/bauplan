@@ -2,17 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use commanderpb::runner_event::Event as RunnerEvent;
 use pyo3::{exceptions::PyTypeError, prelude::*};
 
 use crate::{
     ApiErrorKind, ApiRequest, CatalogRef,
     api::table::Table,
     commit::CommitOptions,
-    grpc::generated as commanderpb,
     iceberg::RegisterTable,
     python::{
-        job_err,
         namespace::NamespaceArg,
         paginate::PyPaginator,
         refs::{BranchArg, RefArg},
@@ -21,11 +18,8 @@ use crate::{
 };
 
 use super::Client;
-use super::exceptions::{TableCreatePlanApplyStatusError, TableCreatePlanStatusError};
-use super::run::job_status_strings;
 use crate::python::run::state::{
-    ExternalTableCreateContext, ExternalTableCreateState, TableCreatePlanApplyState,
-    TableCreatePlanContext, TableCreatePlanState, TableDataImportContext, TableDataImportState,
+    ExternalTableCreateState, TableCreatePlanApplyState, TableCreatePlanState, TableDataImportState,
 };
 
 /// Accepts a table name or Table object (converted to `namespace.name`).
@@ -109,6 +103,7 @@ impl Client {
         client_timeout: "int | None" = None,
     ) -> "Table")]
     #[allow(clippy::too_many_arguments)]
+    #[expect(unused_variables)]
     fn create_table(
         &self,
         py: Python<'_>,
@@ -122,93 +117,9 @@ impl Client {
         priority: Option<i64>,
         client_timeout: Option<i64>,
     ) -> PyResult<Table> {
-        // Create the plan.
-        let plan_state = self.plan_table_creation(
-            py,
-            table,
-            search_uri,
-            branch,
-            namespace,
-            partitioned_by,
-            replace,
-            args.clone(),
-            priority,
-            client_timeout,
-        )?;
-
-        if plan_state.error.is_some() {
-            let msg = plan_state
-                .error
-                .clone()
-                .unwrap_or_else(|| "table create plan failed".into());
-            return Err(TableCreatePlanStatusError::new_err(msg, plan_state));
-        }
-
-        let Some(ref plan_yaml) = plan_state.plan else {
-            return Err(TableCreatePlanStatusError::new_err(
-                "plan completed without producing a plan".to_string(),
-                plan_state,
-            ));
-        };
-
-        if !plan_state.can_auto_apply {
-            return Err(TableCreatePlanStatusError::new_err(
-                "plan has schema conflicts and cannot be auto-applied; use plan_table_creation and apply_table_creation_plan instead"
-                    .to_string(),
-                plan_state,
-            ));
-        }
-
-        // Apply the plan.
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
-        let common = self.job_request_common(
-            priority.map(|p| p as u32),
-            args.unwrap_or_default(),
-            timeout,
-        )?;
-
-        let req = commanderpb::TableCreatePlanApplyRequest {
-            job_request_common: Some(common),
-            plan_yaml: plan_yaml.clone(),
-        };
-
-        let mut client = self.grpc.clone();
-        super::detach(py, async {
-            let resp = client
-                .table_create_plan_apply(req)
-                .await
-                .map_err(job_err)?
-                .into_inner();
-
-            let Some(commanderpb::JobResponseCommon { job_id, .. }) = resp.job_response_common
-            else {
-                return Err(job_err("response missing job ID"));
-            };
-
-            let res = self.monitor_job(&job_id, timeout, |_| {}).await?;
-            let (job_status, error) = job_status_strings(res);
-
-            if let Some(err_msg) = error.clone() {
-                let state = TableCreatePlanApplyState {
-                    job_id: Some(job_id),
-                    job_status: Some(job_status),
-                    error,
-                };
-
-                return Err(TableCreatePlanApplyStatusError::new_err(err_msg, state));
-            }
-
-            Ok(())
-        })?;
-
-        // Fetch the created table from the catalog.
-        let req = GetTable {
-            name: &plan_state.ctx.table_name,
-            at_ref: &plan_state.ctx.branch_name,
-            namespace: Some(&plan_state.ctx.namespace),
-        };
-
-        Ok(super::roundtrip(py, req, &self.profile, &self.agent)?)
+        Err(pyo3::exceptions::PyNotImplementedError::new_err(
+            "create_table is not implemented yet",
+        ))
     }
 
     /// Create a table import plan from an object storage location.
@@ -289,6 +200,7 @@ impl Client {
         client_timeout: "int | None" = None,
     ) -> "TableCreatePlanState")]
     #[allow(clippy::too_many_arguments)]
+    #[expect(unused_variables)]
     fn plan_table_creation(
         &self,
         py: Python<'_>,
@@ -302,84 +214,9 @@ impl Client {
         priority: Option<i64>,
         client_timeout: Option<i64>,
     ) -> PyResult<TableCreatePlanState> {
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
-        let common = self.job_request_common(
-            priority.map(|p| p as u32),
-            args.unwrap_or_default(),
-            timeout,
-        )?;
-
-        let req = commanderpb::TableCreatePlanRequest {
-            job_request_common: Some(common),
-            branch_name: branch.map(str::to_owned),
-            table_name: table.to_owned(),
-            namespace: namespace.map(str::to_owned),
-            search_string: search_uri.to_owned(),
-            table_replace: replace.unwrap_or(false),
-            table_partitioned_by: partitioned_by.map(str::to_owned),
-        };
-
-        let mut client = self.grpc.clone();
-        super::detach(py, async {
-            let resp = client
-                .table_create_plan(req)
-                .await
-                .map_err(job_err)?
-                .into_inner();
-
-            let Some(commanderpb::JobResponseCommon { job_id, .. }) = resp.job_response_common
-            else {
-                return Err(job_err("response missing job ID"));
-            };
-
-            let ctx = TableCreatePlanContext {
-                branch_name: resp.branch_name,
-                table_name: resp.table_name,
-                table_replace: resp.table_replace,
-                table_partitioned_by: resp.table_partitioned_by,
-                namespace: resp.namespace,
-                search_string: resp.search_string,
-            };
-
-            let mut state = TableCreatePlanState {
-                job_id: Some(job_id.clone()),
-                ctx,
-                job_status: None,
-                error: None,
-                plan: None,
-                can_auto_apply: false,
-                files_to_be_imported: Vec::new(),
-            };
-
-            let res = self
-                .monitor_job(&job_id, timeout, |event| {
-                    if let RunnerEvent::TableCreatePlanDoneEvent(ev) = event {
-                        if !ev.error_message.is_empty() {
-                            state.error = Some(ev.error_message);
-                        }
-
-                        state.plan = Some(ev.plan_as_yaml);
-                        state.can_auto_apply = ev.can_auto_apply;
-                        state.files_to_be_imported = ev.files_to_be_imported;
-                    }
-                })
-                .await?;
-
-            let (job_status, error) = job_status_strings(res);
-            state.job_status = Some(job_status);
-            if let Some(e) = error
-                && state.error.is_none()
-            {
-                state.error = Some(e);
-            }
-
-            // There's a conflict in the plan, and it can't be autoapplied.
-            if state.error.is_none() && !state.can_auto_apply && state.plan.is_some() {
-                state.error = Some("table plan created but has conflicts".to_owned());
-            }
-
-            Ok(state)
-        })
+        Err(pyo3::exceptions::PyNotImplementedError::new_err(
+            "plan_table_creation is not implemented yet",
+        ))
     }
 
     /// Apply a plan for creating a table. It is done automatically during the
@@ -435,6 +272,7 @@ impl Client {
         priority: "int | None" = None,
         client_timeout: "int | None" = None,
     ) -> "TableCreatePlanApplyState")]
+    #[expect(unused_variables)]
     fn apply_table_creation_plan(
         &self,
         py: Python<'_>,
@@ -443,61 +281,9 @@ impl Client {
         priority: Option<i64>,
         client_timeout: Option<i64>,
     ) -> PyResult<TableCreatePlanApplyState> {
-        // Accept either a TableCreatePlanState or a string YAML.
-        let plan_yaml = if let Ok(state) = plan.extract::<TableCreatePlanState>(py) {
-            state
-                .plan
-                .ok_or_else(|| job_err("plan state has no plan YAML"))?
-        } else if let Ok(s) = plan.extract::<String>(py) {
-            s
-        } else {
-            return Err(PyTypeError::new_err("expected str or TableCreatePlanState"));
-        };
-
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
-        let common = self.job_request_common(
-            priority.map(|p| p as u32),
-            args.unwrap_or_default(),
-            timeout,
-        )?;
-
-        let req = commanderpb::TableCreatePlanApplyRequest {
-            job_request_common: Some(common),
-            plan_yaml,
-        };
-
-        let mut client = self.grpc.clone();
-        super::detach(py, async {
-            let resp = client
-                .table_create_plan_apply(req)
-                .await
-                .map_err(job_err)?
-                .into_inner();
-
-            let job_id = resp
-                .job_response_common
-                .as_ref()
-                .map(|c| c.job_id.clone())
-                .ok_or_else(|| job_err("response missing job ID"))?;
-
-            let res = self.monitor_job(&job_id, timeout, |_| {}).await?;
-            let (job_status, error) = job_status_strings(res);
-
-            if let Some(msg) = error.clone() {
-                let state = TableCreatePlanApplyState {
-                    job_id: Some(job_id),
-                    job_status: Some(job_status),
-                    error,
-                };
-                return Err(TableCreatePlanApplyStatusError::new_err(msg, state));
-            }
-
-            Ok(TableCreatePlanApplyState {
-                job_id: Some(job_id),
-                job_status: Some(job_status),
-                error,
-            })
-        })
+        Err(pyo3::exceptions::PyNotImplementedError::new_err(
+            "apply_table_creation_plan is not implemented yet",
+        ))
     }
 
     /// Imports data into an already existing table.
@@ -548,6 +334,7 @@ impl Client {
         detach: "bool" = false,
     ) -> "TableDataImportState")]
     #[allow(clippy::too_many_arguments)]
+    #[expect(unused_variables)]
     fn import_data(
         &self,
         py: Python<'_>,
@@ -564,71 +351,9 @@ impl Client {
         client_timeout: Option<i64>,
         detach: bool,
     ) -> PyResult<TableDataImportState> {
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
-        let common = self.job_request_common(
-            priority.map(|p| p as u32),
-            args.unwrap_or_default(),
-            timeout,
-        )?;
-
-        let req = commanderpb::TableDataImportRequest {
-            job_request_common: Some(common),
-            branch_name: branch.map(str::to_owned),
-            table_name: table.to_owned(),
-            namespace: namespace.map(str::to_owned),
-            search_string: search_uri.to_owned(),
-            import_duplicate_files,
-            best_effort,
-            continue_on_error,
-            transformation_query: None,
-            preview: preview.unwrap_or_default().to_owned(),
-        };
-
-        let mut client = self.grpc.clone();
-        super::detach(py, async {
-            let resp = client
-                .table_data_import(req)
-                .await
-                .map_err(job_err)?
-                .into_inner();
-
-            let job_id = resp
-                .job_response_common
-                .as_ref()
-                .map(|c| c.job_id.clone())
-                .ok_or_else(|| job_err("response missing job ID"))?;
-
-            let ctx = TableDataImportContext {
-                branch_name: resp.branch_name,
-                table_name: resp.table_name,
-                namespace: resp.namespace,
-                search_string: resp.search_string,
-                import_duplicate_files: resp.import_duplicate_files,
-                best_effort: resp.best_effort,
-                continue_on_error: resp.continue_on_error,
-                transformation_query: resp.transformation_query,
-                preview: resp.preview,
-            };
-
-            if detach {
-                return Ok(TableDataImportState {
-                    job_id: Some(job_id),
-                    ctx,
-                    job_status: None,
-                    error: None,
-                });
-            }
-
-            let res = self.monitor_job(&job_id, timeout, |_| {}).await?;
-            let (job_status, error) = job_status_strings(res);
-
-            Ok(TableDataImportState {
-                job_id: Some(job_id),
-                ctx,
-                job_status: Some(job_status),
-                error,
-            })
-        })
+        Err(pyo3::exceptions::PyNotImplementedError::new_err(
+            "import_data is not implemented yet",
+        ))
     }
 
     /// Creates an external table from files in your object storage.
@@ -676,6 +401,7 @@ impl Client {
         detach: "bool" = false,
     ) -> "ExternalTableCreateState")]
     #[allow(clippy::too_many_arguments)]
+    #[expect(unused_variables)]
     fn create_external_table_from_parquet(
         &self,
         py: Python<'_>,
@@ -689,67 +415,9 @@ impl Client {
         client_timeout: Option<i64>,
         detach: bool,
     ) -> PyResult<ExternalTableCreateState> {
-        let timeout = self.job_timeout(client_timeout.map(|v| v as u64), 1800);
-        let common = self.job_request_common(
-            priority.map(|p| p as u32),
-            args.unwrap_or_default(),
-            timeout,
-        )?;
-
-        let req = commanderpb::ExternalTableCreateRequest {
-            job_request_common: Some(common),
-            branch_name: branch.map(str::to_owned),
-            table_name: table.to_owned(),
-            namespace: namespace.map(str::to_owned),
-            input_source: Some(
-                commanderpb::external_table_create_request::InputSource::InputFiles(
-                    commanderpb::SearchUris {
-                        uris: search_patterns,
-                    },
-                ),
-            ),
-            overwrite,
-        };
-
-        let mut client = self.grpc.clone();
-        super::detach(py, async {
-            let resp = client
-                .external_table_create(req)
-                .await
-                .map_err(job_err)?
-                .into_inner();
-
-            let job_id = resp
-                .job_response_common
-                .as_ref()
-                .map(|c| c.job_id.clone())
-                .ok_or_else(|| job_err("response missing job ID"))?;
-
-            let ctx = ExternalTableCreateContext {
-                branch_name: resp.branch_name,
-                table_name: resp.table_name,
-                namespace: resp.namespace,
-            };
-
-            if detach {
-                return Ok(ExternalTableCreateState {
-                    job_id: Some(job_id),
-                    ctx,
-                    job_status: None,
-                    error: None,
-                });
-            }
-
-            let res = self.monitor_job(&job_id, timeout, |_| {}).await?;
-            let (job_status, error) = job_status_strings(res);
-
-            Ok(ExternalTableCreateState {
-                job_id: Some(job_id),
-                ctx,
-                job_status: Some(job_status),
-                error,
-            })
-        })
+        Err(pyo3::exceptions::PyNotImplementedError::new_err(
+            "create_external_table_from_parquet is not implemented yet",
+        ))
     }
 
     /// Get the tables and views in the target branch.

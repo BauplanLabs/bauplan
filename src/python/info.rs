@@ -1,14 +1,6 @@
 //! Info operations.
 
-use std::time::Duration;
-
-use pyo3::prelude::*;
-use tonic::Request;
-
-use crate::{
-    grpc::generated::{GetBauplanInfoRequest, GetBauplanInfoResponse},
-    python::{detach, exceptions::BauplanError},
-};
+use pyo3::{exceptions::PyNotImplementedError, prelude::*};
 
 use super::Client;
 
@@ -100,49 +92,8 @@ pub(crate) struct PyInfoState {
     runners: Vec<PyRunnerNodeInfo>,
 }
 
-impl TryFrom<GetBauplanInfoResponse> for PyInfoState {
-    type Error = PyErr;
-
-    fn try_from(resp: GetBauplanInfoResponse) -> PyResult<Self> {
-        let Some(org) = resp.organization_info else {
-            return Err(BauplanError::new_err("no organization info in response"));
-        };
-        let organization = PyOrganizationInfo {
-            id: org.id,
-            name: org.name,
-            slug: org.slug,
-            default_parameter_secret_key: org.default_parameter_secret_key,
-            default_parameter_secret_public_key: org.default_parameter_secret_public_key,
-        };
-
-        let Some(u) = resp.user_info else {
-            return Err(BauplanError::new_err("no user info in response"));
-        };
-        let user = PyUserInfo {
-            id: u.id,
-            username: u.username,
-            first_name: u.first_name,
-            last_name: u.last_name,
-        };
-
-        let runners: Vec<PyRunnerNodeInfo> = resp
-            .runners
-            .into_iter()
-            .map(|r| PyRunnerNodeInfo {
-                hostname: r.hostname,
-            })
-            .collect();
-
-        Ok(Self {
-            client_version: resp.client_version,
-            organization,
-            user,
-            runners,
-        })
-    }
-}
-
 #[pymethods]
+#[expect(unused_variables)]
 impl Client {
     /// Fetch organization & account information.
     ///
@@ -161,17 +112,9 @@ impl Client {
     /// Returns:
     ///     A `bauplan.InfoState` object containing organization, user, and runner information.
     #[pyo3(signature = (*, client_timeout: "int | None" = None) -> "InfoState")]
-    fn info(&self, py: Python<'_>, client_timeout: Option<u64>) -> PyResult<PyInfoState> {
-        let mut request = Request::new(GetBauplanInfoRequest::default());
-        request.set_timeout(
-            client_timeout
-                .map(Duration::from_secs)
-                .unwrap_or(self.client_timeout),
-        );
-
-        let info = detach(py, self.grpc.clone().get_bauplan_info(request))
-            .map_err(|e| BauplanError::new_err(e.to_string()))?;
-
-        info.into_inner().try_into()
+    fn info(&self, client_timeout: Option<u64>) -> PyResult<PyInfoState> {
+        Err(PyNotImplementedError::new_err(
+            "info is not implemented yet",
+        ))
     }
 }
