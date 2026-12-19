@@ -434,12 +434,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "assert_matches"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b34d609dfbaf33d6889b2b7106d3ca345eacad44200913df5ba02bfd31d2ba9"
-
-[[package]]
 name = "async-trait"
 version = "0.1.89"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -536,35 +530,32 @@ dependencies = [
  "anstream 0.6.21",
  "anstyle",
  "anyhow",
+ "arrow-array",
+ "arrow-schema",
  "assert_cmd",
- "assert_matches",
  "bauplan-api",
  "bstr",
  "chrono",
  "clap",
  "escargot",
+ "futures",
  "globset",
  "http",
- "http-body-util",
  "humantime",
  "ignore",
  "indicatif",
  "log",
  "nondestructive",
  "opentelemetry",
- "percent-encoding",
  "predicates",
  "pyo3",
  "pyo3-arrow",
  "pyo3-log",
  "rand 0.8.6",
  "regex",
- "reqwest",
  "resolve-path",
  "serde",
  "serde_json",
- "serde_path_to_error",
- "serde_qs",
  "serde_yaml",
  "shlex",
  "similar",
@@ -573,7 +564,6 @@ dependencies = [
  "tera",
  "textwrap",
  "thiserror 2.0.18",
- "tokio",
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
@@ -3907,7 +3897,6 @@ dependencies = [
  "pyo3-build-config",
  "pyo3-ffi",
  "pyo3-macros",
- "uuid",
 ]
 
 [[package]]
@@ -4503,17 +4492,6 @@ dependencies = [
  "itoa",
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "serde_qs"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3faaf9e727533a19351a43cc5a8de957372163c7d35cc48c90b75cdda13c352"
-dependencies = [
- "percent-encoding",
- "serde",
- "thiserror 2.0.18",
 ]
 
 [[package]]

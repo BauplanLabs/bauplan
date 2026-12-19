@@ -14,9 +14,10 @@ class TestSubmoduleImports:
     @pytest.mark.parametrize(
         "mod,attr",
         [
-            ("bauplan.schema", "Ref"),
+            ("bauplan.schema", "Branch"),
             ("bauplan.exceptions", "BauplanError"),
-            ("bauplan.state", "RunState"),
+            ("bauplan.schema", "JobWithTasks"),
+            ("bauplan.state", "TableDataImportState"),
         ],
     )
     def test_import(self, mod: str, attr: str):
@@ -29,15 +30,19 @@ class TestInheritance:
         [
             (
                 "bauplan.exceptions",
-                "BauplanHTTPError",
+                "BauplanStatusError",
                 "bauplan.exceptions.BauplanError",
             ),
             (
                 "bauplan.exceptions",
-                "ForbiddenError",
-                "bauplan.exceptions.BauplanHTTPError",
+                "BauplanAPIError",
+                "bauplan.exceptions.BauplanStatusError",
             ),
-            ("bauplan.schema", "Branch", "bauplan.schema.Ref"),
+            (
+                "bauplan.exceptions",
+                "ForbiddenError",
+                "bauplan.exceptions.BauplanAPIError",
+            ),
         ],
     )
     def test_base_class(self, mod: str, cls: str, base: str):
@@ -55,8 +60,9 @@ class TestCanonicalPaths:
         "mod,cls",
         [
             ("bauplan", "Client"),
-            ("bauplan.schema", "Ref"),
-            ("bauplan.state", "RunState"),
+            ("bauplan.schema", "Branch"),
+            ("bauplan.schema", "JobWithTasks"),
+            ("bauplan.state", "TableDataImportState"),
         ],
     )
     def test_canonical_path(self, mod: str, cls: str):
@@ -71,8 +77,9 @@ class TestRuntimeModule:
         "mod,cls",
         [
             ("bauplan", "Client"),
-            ("bauplan.schema", "Ref"),
-            ("bauplan.state", "RunState"),
+            ("bauplan.schema", "Branch"),
+            ("bauplan.schema", "JobWithTasks"),
+            ("bauplan.state", "TableDataImportState"),
         ],
     )
     def test_module(self, mod: str, cls: str):

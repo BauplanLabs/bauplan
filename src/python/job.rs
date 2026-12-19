@@ -1,210 +1,638 @@
 //! Job operations.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
 
+use arrow_schema::Schema;
+use bauplan_api::arrow_schema::ArrowSchema;
+use bauplan_api::diagnostic::{Diagnostic, Severity, SourceRef};
+use bauplan_api::job::{
+    self, JobDetails, JobFailure, JobFilters, JobStatus, ParameterValue, TaskFailure, TaskKind,
+    TaskStatus,
+};
+use bauplan_api::model::CommitRef;
+use bauplan_api::pagination::ListQuery;
 use chrono::{DateTime, Utc};
-use pyo3::{exceptions::PyNotImplementedError, prelude::*};
-use serde::Serialize;
+use pyo3::{IntoPyObjectExt, prelude::*, types::PyDict};
 
-use super::{Client, paginate::PyPaginator};
+use super::Client;
+use super::exceptions::{BauplanError, api_error};
+use super::paginate::{PyPaginator, from_api_page};
 
-/// The execution state of a job.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+/// The execution status of a job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[pyclass(
+    name = "JobStatus",
     module = "bauplan.schema",
     rename_all = "SCREAMING_SNAKE_CASE",
-    from_py_object,
+    frozen,
     eq,
-    str
+    hash
 )]
-pub(crate) enum JobState {
-    #[default]
-    Unspecified,
-    NotStarted,
+pub(crate) enum PyJobStatus {
     Running,
-    Complete,
-    Abort,
-    Fail,
-    Other,
-}
-
-impl std::fmt::Display for JobState {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            JobState::Unspecified => write!(f, "Unspecified"),
-            JobState::NotStarted => write!(f, "Not Started"),
-            JobState::Running => write!(f, "Running"),
-            JobState::Complete => write!(f, "Complete"),
-            JobState::Abort => write!(f, "Abort"),
-            JobState::Fail => write!(f, "Fail"),
-            JobState::Other => write!(f, "Other"),
-        }
-    }
+    Cancelling,
+    Completed,
+    Failed,
+    Cancelled,
+    Unknown,
 }
 
 /// The kind of a job.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[pyclass(
+    name = "JobKind",
     module = "bauplan.schema",
     rename_all = "SCREAMING_SNAKE_CASE",
-    from_py_object,
+    frozen,
     eq,
-    str
+    hash
 )]
-pub(crate) enum JobKind {
-    #[default]
-    Unspecified,
+pub(crate) enum PyJobKind {
     Run,
     Query,
-    ImportPlanCreate,
-    ImportPlanApply,
-    TablePlanCreate,
-    TablePlanCreateApply,
-    TableImport,
-    ExternalTableCreate,
+    Unknown,
 }
 
-impl std::fmt::Display for JobKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            JobKind::Unspecified => write!(f, "Unknown"),
-            JobKind::Run => write!(f, "Run"),
-            JobKind::Query => write!(f, "Query"),
-            JobKind::ImportPlanCreate => write!(f, "ImportPlanCreate"),
-            JobKind::ImportPlanApply => write!(f, "ImportPlanApply"),
-            JobKind::TablePlanCreate => write!(f, "TablePlanCreate"),
-            JobKind::TablePlanCreateApply => write!(f, "TablePlanCreateApply"),
-            JobKind::TableImport => write!(f, "TableImport"),
-            JobKind::ExternalTableCreate => write!(f, "ExternalTableCreate"),
+/// A location in a source file.
+#[derive(Clone)]
+#[pyclass(name = "SourceRef", module = "bauplan.schema", frozen, get_all)]
+pub(crate) struct PySourceRef {
+    filepath: PathBuf,
+    /// Start and end byte offsets, excluding the end.
+    span: (usize, usize),
+    label: String,
+}
+
+impl From<SourceRef> for PySourceRef {
+    fn from(source: SourceRef) -> Self {
+        Self {
+            filepath: source.filepath,
+            span: (source.span.start, source.span.end),
+            label: source.label,
         }
     }
 }
 
-/// The record of running a pipeline, query, or an import (see `bauplan.schema.JobKind` for all job kinds).
-#[derive(Debug, Clone, Serialize)]
-#[pyclass(module = "bauplan.schema", from_py_object, get_all)]
-pub(crate) struct Job {
-    /// The unique identifier for this job.
+/// An error, warning or tip about the submitted code.
+#[derive(Clone)]
+#[pyclass(name = "Diagnostic", module = "bauplan.schema", frozen, get_all)]
+pub(crate) struct PyDiagnostic {
+    kind: &'static str,
+    message: String,
+    source: Vec<PySourceRef>,
+    help: Option<String>,
+}
+
+#[pymethods]
+impl PyDiagnostic {
+    fn __repr__(&self) -> String {
+        format!(
+            "Diagnostic(kind={:?}, message={:?})",
+            self.kind, self.message
+        )
+    }
+}
+
+impl From<Diagnostic> for PyDiagnostic {
+    fn from(diagnostic: Diagnostic) -> Self {
+        Self {
+            kind: match diagnostic.kind {
+                Severity::Error => "error",
+                Severity::Warning => "warning",
+                Severity::Tip => "tip",
+            },
+            message: diagnostic.message,
+            source: diagnostic.source.into_iter().map(Into::into).collect(),
+            help: diagnostic.help,
+        }
+    }
+}
+
+/// The result of checking a project without creating a job.
+#[pyclass(name = "JobCheck", module = "bauplan.schema", frozen, get_all)]
+pub(crate) struct PyJobCheck {
+    /// Whether the planner could plan the project.
+    success: bool,
+    /// Errors, warnings and tips from the planner.
+    diagnostics: Vec<PyDiagnostic>,
+}
+
+#[pymethods]
+impl PyJobCheck {
+    fn __repr__(&self) -> String {
+        let diagnostics: Vec<String> = self
+            .diagnostics
+            .iter()
+            .map(PyDiagnostic::__repr__)
+            .collect();
+        format!(
+            "JobCheck(success={}, diagnostics=[{}])",
+            if self.success { "True" } else { "False" },
+            diagnostics.join(", ")
+        )
+    }
+}
+
+impl From<job::JobCheck> for PyJobCheck {
+    fn from(check: job::JobCheck) -> Self {
+        Self {
+            success: check.success,
+            diagnostics: check.diagnostics.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// A commit in a catalog.
+#[derive(Clone, PartialEq, Eq, Hash)]
+#[pyclass(
+    name = "CommitRef",
+    module = "bauplan.schema",
+    frozen,
+    get_all,
+    eq,
+    hash
+)]
+pub(crate) struct PyCommitRef {
+    catalog: String,
+    commit_hash: String,
+}
+
+#[pymethods]
+impl PyCommitRef {
+    fn __repr__(&self) -> String {
+        format!(
+            "CommitRef(catalog={:?}, commit_hash={:?})",
+            self.catalog, self.commit_hash
+        )
+    }
+}
+
+impl From<CommitRef> for PyCommitRef {
+    fn from(commit: CommitRef) -> Self {
+        Self {
+            catalog: commit.catalog,
+            commit_hash: commit.commit_hash,
+        }
+    }
+}
+
+fn repr_ref(name: Option<&str>) -> String {
+    match name {
+        Some(name) => format!("{name:?}"),
+        None => "None".to_owned(),
+    }
+}
+
+fn parameters<'py>(
+    py: Python<'py>,
+    values: &BTreeMap<String, ParameterValue>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let params = PyDict::new(py);
+    for (name, value) in values {
+        match value {
+            ParameterValue::Bool(v) => params.set_item(name, v)?,
+            ParameterValue::Int(v) => params.set_item(name, v)?,
+            ParameterValue::Float(v) => params.set_item(name, v)?,
+            ParameterValue::String(v) => params.set_item(name, v)?,
+            ParameterValue::Secret { .. } | ParameterValue::Unknown(_) => {
+                let json = serde_json::to_string(value).map_err(BauplanError::new_err)?;
+                params.set_item(name, py.import("json")?.call_method1("loads", (json,))?)?;
+            }
+        }
+    }
+    Ok(params)
+}
+
+/// A pipeline run and the commits it reads and writes.
+#[derive(Clone)]
+#[pyclass(name = "RunDetails", module = "bauplan.schema", frozen)]
+pub(crate) struct PyRunDetails {
+    #[pyo3(get)]
+    snapshot_id: String,
+    #[pyo3(get)]
+    catalog: Option<String>,
+    #[pyo3(get)]
+    r#ref: Option<String>,
+    #[pyo3(get)]
+    namespace: Option<String>,
+    /// The commit resolved at planning time, if known.
+    #[pyo3(get)]
+    base_commit: Option<PyCommitRef>,
+    parameters: BTreeMap<String, ParameterValue>,
+    #[pyo3(get)]
+    cache: bool,
+    #[pyo3(get)]
+    dry_run: bool,
+    #[pyo3(get)]
+    skip_expectations: bool,
+    #[pyo3(get)]
+    preview: bool,
+    #[pyo3(get)]
+    live: bool,
+    #[pyo3(get)]
+    commit_message: Option<String>,
+    #[pyo3(get)]
+    expected_head: Option<String>,
+    #[pyo3(get)]
+    transaction_branch: Option<String>,
+    /// The commit produced by the run, if any.
+    #[pyo3(get)]
+    commit: Option<PyCommitRef>,
+}
+
+#[pymethods]
+impl PyRunDetails {
+    fn __repr__(&self) -> String {
+        format!(
+            "RunDetails(snapshot_id={:?}, ref={})",
+            self.snapshot_id,
+            repr_ref(self.r#ref.as_deref())
+        )
+    }
+
+    #[getter]
+    fn parameters<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        parameters(py, &self.parameters)
+    }
+}
+
+impl From<job::RunDetails> for PyRunDetails {
+    fn from(run: job::RunDetails) -> Self {
+        let spec = run.spec;
+        Self {
+            snapshot_id: run.snapshot_id,
+            catalog: spec.context.catalog,
+            r#ref: spec.context.r#ref,
+            namespace: spec.context.namespace,
+            base_commit: run.base_commit.map(Into::into),
+            parameters: spec.parameters,
+            cache: spec.cache,
+            dry_run: spec.dry_run,
+            skip_expectations: spec.skip_expectations,
+            preview: spec.preview,
+            live: spec.live,
+            commit_message: spec.commit.message,
+            expected_head: spec.commit.expected_head,
+            transaction_branch: run.transaction_branch,
+            commit: run.commit.map(Into::into),
+        }
+    }
+}
+
+/// A SQL query and the commit it reads from.
+#[derive(Clone)]
+#[pyclass(name = "QueryDetails", module = "bauplan.schema", frozen)]
+pub(crate) struct PyQueryDetails {
+    #[pyo3(get)]
+    sql: String,
+    #[pyo3(get)]
+    catalog: Option<String>,
+    #[pyo3(get)]
+    r#ref: Option<String>,
+    #[pyo3(get)]
+    namespace: Option<String>,
+    /// The commit resolved at planning time, if known.
+    #[pyo3(get)]
+    base_commit: Option<PyCommitRef>,
+    parameters: BTreeMap<String, ParameterValue>,
+    #[pyo3(get)]
+    cache: bool,
+}
+
+#[pymethods]
+impl PyQueryDetails {
+    fn __repr__(&self) -> String {
+        format!(
+            "QueryDetails(ref={}, cache={})",
+            repr_ref(self.r#ref.as_deref()),
+            if self.cache { "True" } else { "False" }
+        )
+    }
+
+    #[getter]
+    fn parameters<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        parameters(py, &self.parameters)
+    }
+}
+
+impl From<job::QueryDetails> for PyQueryDetails {
+    fn from(query: job::QueryDetails) -> Self {
+        let spec = query.spec;
+        Self {
+            sql: spec.sql,
+            catalog: spec.context.catalog,
+            r#ref: spec.context.r#ref,
+            namespace: spec.context.namespace,
+            base_commit: query.base_commit.map(Into::into),
+            parameters: spec.parameters,
+            cache: spec.cache,
+        }
+    }
+}
+
+/// A pipeline run or a SQL query.
+#[pyclass(name = "Job", module = "bauplan.schema", frozen, subclass, get_all)]
+pub(crate) struct PyJob {
+    /// The job ID.
     id: String,
-    /// The job's current state.
-    status: JobState,
-    /// A human-readable status string (e.g. "running", "complete").
-    human_readable_status: String,
-    /// The type of job (query, run, import, etc.).
-    kind: JobKind,
-    /// The user who submitted the job.
-    user: String,
+    /// The kind of job.
+    kind: PyJobKind,
+    /// The run details, or `None` for other jobs.
+    run: Option<PyRunDetails>,
+    /// The query details, or `None` for other jobs.
+    query: Option<PyQueryDetails>,
+    /// The current status of the job.
+    status: PyJobStatus,
+    /// Why the job failed, if it did.
+    failure: Option<&'static str>,
+    /// The ID of one of the tasks that failed.
+    failed_task_id: Option<String>,
+    /// Diagnostics from the planner.
+    diagnostics: Vec<PyDiagnostic>,
+    /// The priority of the job, from 1 to 10, where 10 is the highest.
+    priority: u8,
     /// When the job was created.
-    created_at: Option<DateTime<Utc>>,
-    /// When the job started executing.
-    started_at: Option<DateTime<Utc>>,
-    /// When the job finished (successfully or not).
+    created_at: DateTime<Utc>,
+    /// When the job must stop, if a deadline was set.
+    deadline: Option<DateTime<Utc>>,
+    /// When the job finished.
     finished_at: Option<DateTime<Utc>>,
-    /// The runner instance assigned to execute this job.
-    runner: String,
-    /// Error message for failed jobs, when available.
-    error_message: Option<String>,
 }
 
-#[pymethods]
-impl Job {
-    fn __repr__(&self) -> String {
-        format!(
-            "Job(id={:?}, kind={:?}, status={}, user={:?})",
-            self.id, self.kind, self.status, self.user,
-        )
+impl From<job::Job> for PyJob {
+    fn from(job: job::Job) -> Self {
+        let (kind, run, query) = match job.details {
+            JobDetails::Run(run) => (PyJobKind::Run, Some(run.into()), None),
+            JobDetails::Query(query) => (PyJobKind::Query, None, Some(query.into())),
+            JobDetails::Unknown(_) => (PyJobKind::Unknown, None, None),
+        };
+        let (status, failure) = match job.status {
+            JobStatus::Running => (PyJobStatus::Running, None),
+            JobStatus::Cancelling => (PyJobStatus::Cancelling, None),
+            JobStatus::Completed => (PyJobStatus::Completed, None),
+            JobStatus::Failed(failure) => (PyJobStatus::Failed, Some(failure)),
+            JobStatus::Cancelled => (PyJobStatus::Cancelled, None),
+            JobStatus::Unknown(_) => (PyJobStatus::Unknown, None),
+        };
+        let (failure, failed_task_id) = match failure {
+            Some(JobFailure::Planning) => (Some("planning"), None),
+            Some(JobFailure::Task { task_id }) => (Some("task"), Some(task_id)),
+            Some(JobFailure::Internal) => (Some("internal"), None),
+            Some(JobFailure::Unknown(_)) => (Some("unknown"), None),
+            None => (None, None),
+        };
+
+        Self {
+            id: job.id,
+            kind,
+            run,
+            query,
+            status,
+            failure,
+            failed_task_id,
+            diagnostics: job.diagnostics.into_iter().map(Into::into).collect(),
+            priority: job.priority,
+            created_at: job.created_at,
+            deadline: job.deadline,
+            finished_at: job.finished_at,
+        }
     }
 }
 
-/// The output stream of a log event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[pyclass(name = "JobLogStream", module = "bauplan.schema", from_py_object, eq)]
-pub(crate) enum JobLogStream {
-    #[pyo3(name = "STDOUT")]
-    Stdout,
-    #[pyo3(name = "STDERR")]
-    Stderr,
-}
-
-/// The severity level of a log event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[pyclass(name = "JobLogLevel", module = "bauplan.schema", eq)]
-pub(crate) enum JobLogLevel {
-    #[pyo3(name = "ERROR")]
-    Error,
-    #[pyo3(name = "WARN")]
-    Warn,
-    #[pyo3(name = "DEBUG")]
-    Debug,
-    #[pyo3(name = "INFO")]
-    Info,
-    #[pyo3(name = "TRACE")]
-    Trace,
-}
-
-/// A single log message from a job execution. When you output logs within a Python model, they are persisted as `JobLogEvent`s.
-#[derive(Debug, Clone, Serialize)]
-#[pyclass(name = "JobLogEvent", module = "bauplan.schema", get_all)]
-pub(crate) struct JobLogEvent {
-    /// The output stream (STDOUT, STDERR).
-    pub stream: JobLogStream,
-    /// The log level (ERROR, WARN, DEBUG, INFO, TRACE).
-    pub level: JobLogLevel,
-    /// The log message.
-    pub message: String,
-}
-
 #[pymethods]
-impl JobLogEvent {
-    fn __repr__(&self) -> String {
-        format!(
-            "JobLogEvent(level={:?}, message={:?})",
-            self.level, self.message
-        )
+impl PyJob {
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "Job(id={:?}, kind={}, status={})",
+            self.id,
+            self.kind.into_bound_py_any(py)?.repr()?,
+            self.status.into_bound_py_any(py)?.repr()?
+        ))
     }
 }
 
-/// A node in the job DAG (a model).
-#[derive(Debug, Clone, Serialize)]
-#[pyclass(module = "bauplan.schema", get_all)]
-pub(crate) struct DAGNode {
-    /// The unique identifier for this node (model).
+/// The kind of a task.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[pyclass(
+    name = "TaskKind",
+    module = "bauplan.schema",
+    rename_all = "SCREAMING_SNAKE_CASE",
+    frozen,
+    eq,
+    hash
+)]
+pub(crate) enum PyTaskKind {
+    Sql,
+    PythonModel,
+    PythonExpectation,
+    TableWrite,
+    Unknown,
+}
+
+/// The status of a task.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[pyclass(
+    name = "TaskStatus",
+    module = "bauplan.schema",
+    rename_all = "SCREAMING_SNAKE_CASE",
+    frozen,
+    eq,
+    hash
+)]
+pub(crate) enum PyTaskStatus {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cached,
+    Cancelled,
+    Unknown,
+}
+
+/// An artifact a task reads or writes.
+#[derive(Clone)]
+#[pyclass(name = "TaskArtifact", module = "bauplan.schema", frozen)]
+pub(crate) struct PyTaskArtifact {
+    #[pyo3(get)]
     id: String,
-    /// The model name.
-    name: String,
+    schema: Arc<ArrowSchema>,
 }
 
-/// A dependency between two `DAGNode` instances, representing dataflow.
-#[derive(Debug, Clone, Serialize)]
-#[pyclass(module = "bauplan.schema", get_all)]
-pub(crate) struct DAGEdge {
-    /// The source model ID. `None` when the data source is a table scan rather than another model's output.
-    source_model: Option<String>,
-    /// The destination model ID.
-    destination_model: String,
-}
-
-/// The working context of a job, including its ref, DAG, code snapshot, and logs.
-#[derive(Debug, Clone)]
-#[pyclass(module = "bauplan.schema", get_all)]
-pub(crate) struct JobContext {
-    pub id: String,
-    pub project_id: Option<String>,
-    pub project_name: Option<String>,
-    pub r#ref: Option<String>,
-    pub tx_ref: Option<String>,
-    pub logs: Vec<JobLogEvent>,
-    pub dag_nodes: Vec<DAGNode>,
-    pub dag_edges: Vec<DAGEdge>,
-    pub snapshot_dict: HashMap<String, String>,
-    pub error_message: Option<String>,
-    pub sql_query: Option<String>,
+impl From<job::TaskArtifact> for PyTaskArtifact {
+    fn from(artifact: job::TaskArtifact) -> Self {
+        Self {
+            id: artifact.id,
+            schema: Arc::new(artifact.schema),
+        }
+    }
 }
 
 #[pymethods]
-#[expect(unused_variables)]
+impl PyTaskArtifact {
+    /// The schema of the artifact, a `pyarrow.Schema`.
+    #[getter]
+    fn schema<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let schema = Schema::try_from((*self.schema).clone())
+            .map_err(|err| BauplanError::new_err(format!("invalid artifact schema: {err}")))?;
+        pyo3_arrow::PySchema::new(Arc::new(schema)).into_pyarrow(py)
+    }
+}
+
+/// Resource usage of a task. Unavailable metrics are `None`.
+#[derive(Clone)]
+#[pyclass(name = "TaskStats", module = "bauplan.schema", frozen, get_all)]
+pub(crate) struct PyTaskStats {
+    cpu_time_ms: Option<u64>,
+    memory_peak_bytes: Option<u64>,
+    memory_avg_bytes: Option<u64>,
+}
+
+/// A task in a job's execution plan.
+#[derive(Clone)]
+#[pyclass(name = "Task", module = "bauplan.schema", frozen, get_all)]
+pub(crate) struct PyTask {
+    id: String,
+    kind: PyTaskKind,
+    description: String,
+    status: PyTaskStatus,
+    inputs: Vec<PyTaskArtifact>,
+    outputs: Vec<PyTaskArtifact>,
+    /// The declarations in the code snapshot the task derives from.
+    provenance: Vec<PySourceRef>,
+    /// The Longbow public key. Only returned in the job creation response,
+    /// to stream stdout and stderr for runs with `live` enabled or to fetch
+    /// query results.
+    longbow_public_key: Option<String>,
+    stats: PyTaskStats,
+    failure: Option<&'static str>,
+    /// The diagnostic for a failure in user code.
+    error: Option<PyDiagnostic>,
+    exit_code: Option<i32>,
+    created_at: DateTime<Utc>,
+    scheduled_at: Option<DateTime<Utc>>,
+    started_at: Option<DateTime<Utc>>,
+    finished_at: Option<DateTime<Utc>>,
+}
+
+#[pymethods]
+impl PyTask {
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "Task(id={:?}, kind={}, status={})",
+            self.id,
+            self.kind.into_bound_py_any(py)?.repr()?,
+            self.status.into_bound_py_any(py)?.repr()?
+        ))
+    }
+}
+
+impl From<job::Task> for PyTask {
+    fn from(task: job::Task) -> Self {
+        let kind = match task.kind {
+            TaskKind::Sql => PyTaskKind::Sql,
+            TaskKind::PythonModel => PyTaskKind::PythonModel,
+            TaskKind::PythonExpectation => PyTaskKind::PythonExpectation,
+            TaskKind::TableWrite => PyTaskKind::TableWrite,
+            TaskKind::Unknown(_) => PyTaskKind::Unknown,
+        };
+        let (status, failure) = match task.status {
+            TaskStatus::Pending => (PyTaskStatus::Pending, None),
+            TaskStatus::Running => (PyTaskStatus::Running, None),
+            TaskStatus::Completed => (PyTaskStatus::Completed, None),
+            TaskStatus::Failed(failure) => (PyTaskStatus::Failed, Some(failure)),
+            TaskStatus::Cached => (PyTaskStatus::Cached, None),
+            TaskStatus::Cancelled => (PyTaskStatus::Cancelled, None),
+            TaskStatus::Unknown(_) => (PyTaskStatus::Unknown, None),
+        };
+        let (failure, error) = match failure {
+            Some(TaskFailure::User { error }) => (Some("user"), Some(error.into())),
+            Some(TaskFailure::ExpectationFailed) => (Some("expectation_failed"), None),
+            Some(TaskFailure::Internal) => (Some("internal"), None),
+            Some(TaskFailure::Unknown(_)) => (Some("unknown"), None),
+            None => (None, None),
+        };
+
+        Self {
+            id: task.id,
+            kind,
+            description: task.description,
+            inputs: task.inputs.into_iter().map(Into::into).collect(),
+            outputs: task.outputs.into_iter().map(Into::into).collect(),
+            provenance: task.provenance.into_iter().map(Into::into).collect(),
+            longbow_public_key: task.longbow_public_key,
+            stats: PyTaskStats {
+                cpu_time_ms: task.stats.cpu_time_ms,
+                memory_peak_bytes: task.stats.memory_peak_bytes,
+                memory_avg_bytes: task.stats.memory_avg_bytes,
+            },
+            status,
+            failure,
+            error,
+            exit_code: task.exit_code,
+            created_at: task.created_at,
+            scheduled_at: task.scheduled_at,
+            started_at: task.started_at,
+            finished_at: task.finished_at,
+        }
+    }
+}
+
+/// A job with its execution plan.
+#[pyclass(name = "JobWithTasks", module = "bauplan.schema", frozen, extends = PyJob, get_all)]
+pub(crate) struct PyJobWithTasks {
+    tasks: Vec<PyTask>,
+}
+
+impl PyJobWithTasks {
+    pub(super) fn new(py: Python<'_>, job: job::JobWithTasks) -> PyResult<Py<Self>> {
+        let tasks = job.tasks.into_iter().map(Into::into).collect();
+        Py::new(py, (Self { tasks }, PyJob::from(job.job)))
+    }
+}
+
+#[pymethods]
 impl Client {
-    /// EXPERIMENTAL: Get a job by ID.
+    /// List jobs, newest first.
+    ///
+    /// ```python
+    /// import bauplan
+    /// client = bauplan.Client()
+    ///
+    /// for job in client.list_jobs(limit=10):
+    ///     print(job.id, job.kind, job.status)
+    /// ```
+    ///
+    /// Parameters:
+    ///     owned: If set to `True`, only the jobs of the caller.
+    ///     limit: Optional, max number of jobs to get.
+    /// Returns:
+    ///     An iterator over `bauplan.schema.Job` objects.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
+    #[pyo3(signature = (*, owned: "bool" = false, limit: "int | None" = None) -> "typing.Iterator[Job]")]
+    fn list_jobs(
+        &self,
+        py: Python<'_>,
+        owned: bool,
+        limit: Option<usize>,
+    ) -> PyResult<PyPaginator> {
+        let client = self.jobs();
+        PyPaginator::new(py, limit, move |py, pagination_token, limit| {
+            let query = ListQuery {
+                pagination_token: pagination_token.map(str::to_owned),
+                limit: limit.and_then(|limit| u32::try_from(limit).ok()),
+                filters: JobFilters { owned },
+            };
+            let page = py.detach(|| client.list_jobs(query));
+            Ok(from_api_page::<_, PyJob>(page.map_err(api_error)?))
+        })
+    }
+
+    /// Get a job and its tasks by job ID.
     ///
     /// ```python
     /// #! my_job: bauplan.schema.Job = ...  # type: ignore[assignment]
@@ -212,176 +640,52 @@ impl Client {
     /// client = bauplan.Client()
     ///
     /// job = client.get_job(my_job.id)
-    /// print(f"{job.human_readable_status} ({job.kind})")
+    /// print(job.status)
     /// ```
     ///
     /// Parameters:
-    ///     job_id: A job ID
+    ///     job_id: The ID of the job.
+    /// Returns:
+    ///     A `bauplan.schema.JobWithTasks` object.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.JobNotFoundError`: if the job does not exist.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
+    #[pyo3(signature = (job_id: "str") -> "JobWithTasks")]
+    fn get_job(&self, py: Python<'_>, job_id: String) -> PyResult<Py<PyJobWithTasks>> {
+        let client = self.jobs();
+        let result = py.detach(|| client.get_job(job_id)).map_err(api_error)?;
+        PyJobWithTasks::new(py, result)
+    }
+
+    /// Cancel a job and return the updated job.
+    ///
+    /// If the job has already finished, its status stays unchanged.
+    ///
+    /// ```python
+    /// #! my_job: bauplan.schema.Job = ...  # type: ignore[assignment]
+    /// import bauplan
+    /// client = bauplan.Client()
+    ///
+    /// job = client.cancel_job(my_job.id)
+    /// print(job.status)
+    /// ```
+    ///
+    /// Parameters:
+    ///     job_id: The ID of the job to cancel.
     /// Returns:
     ///     A `bauplan.schema.Job` object.
-    #[pyo3(signature = (job_id, /) -> "Job")]
-    fn get_job(&self, job_id: &str) -> PyResult<Job> {
-        Err(PyNotImplementedError::new_err(
-            "get_job is not implemented yet",
-        ))
-    }
-
-    /// Get jobs with optional filtering.
     ///
-    /// ```python
-    /// import bauplan
-    /// client = bauplan.Client()
-    ///
-    /// for job in client.get_jobs():
-    ///     print(f"{job.id}: {job.status} ({job.kind})")
-    /// ```
-    ///
-    /// Parameters:
-    ///     filter_by_current_user: Optional[bool]: If True (the default), only return jobs
-    ///         belonging to the current user. Mutually exclusive with filter_by_users.
-    ///     filter_by_ids: Optional[Union[str, List[str]]]: Optional, filter by job IDs.
-    ///     filter_by_users: Optional[Union[str, List[str]]]: Optional, filter by job users.
-    ///     filter_by_kinds: Optional[Union[str, JobKind, List[Union[str, JobKind]]]]: Optional, filter by job kinds.
-    ///     filter_by_statuses: Optional[Union[str, JobState, List[Union[str, JobState]]]]: Optional, filter by job statuses.
-    ///     filter_by_created_after: Optional[datetime]: Optional, filter jobs created after this datetime.
-    ///     filter_by_created_before: Optional[datetime]: Optional, filter jobs created before this datetime.
-    ///     limit: Optional[int]: Optional, max number of jobs to return.
-    ///
-    /// Returns:
-    ///     An iterator over `bauplan.schema.Job` objects.
-    #[pyo3(signature = (
-        *,
-        filter_by_current_user=true,
-        filter_by_ids: "str | list[str] | list[Job] | None" = None,
-        filter_by_users: "str | list[str] | None" = None,
-        filter_by_kinds: "str | JobKind | list[str] | list[JobKind] | None" = None,
-        filter_by_statuses: "str | JobState | list[str] | list[JobState] | None" = None,
-        filter_by_created_after=None,
-        filter_by_created_before=None,
-        limit=None,
-    ) -> "typing.Iterator[Job]")]
-    #[allow(clippy::too_many_arguments)]
-    fn get_jobs(
-        &self,
-        filter_by_current_user: bool,
-        filter_by_ids: Option<Py<PyAny>>,
-        filter_by_users: Option<Py<PyAny>>,
-        filter_by_kinds: Option<Py<PyAny>>,
-        filter_by_statuses: Option<Py<PyAny>>,
-        filter_by_created_after: Option<DateTime<Utc>>,
-        filter_by_created_before: Option<DateTime<Utc>>,
-        limit: Option<usize>,
-    ) -> PyResult<PyPaginator> {
-        Err(PyNotImplementedError::new_err(
-            "get_jobs is not implemented yet",
-        ))
-    }
-
-    /// EXPERIMENTAL: Get logs for a job.
-    ///
-    /// ```python
-    /// #! my_job: bauplan.schema.Job = ...  # type: ignore[assignment]
-    /// import bauplan
-    /// client = bauplan.Client()
-    ///
-    /// for log in client.get_job_logs(my_job.id):
-    ///     print(f"[{log.level}] {log.message}")
-    /// ```
-    ///
-    /// Parameters:
-    ///     job: Union[str, Job]: A job ID or a Job instance.
-    /// Returns:
-    ///     A list of `bauplan.schema.JobLogEvent` objects representing the log events for the job.
-    #[pyo3(signature = (job: "str | Job") -> "list[JobLogEvent]")]
-    fn get_job_logs(&self, job: Py<PyAny>) -> PyResult<Vec<JobLogEvent>> {
-        Err(PyNotImplementedError::new_err(
-            "get_job_logs is not implemented yet",
-        ))
-    }
-
-    /// EXPERIMENTAL: Get context for a job by ID.
-    ///
-    /// ```python
-    /// #! my_job: bauplan.schema.Job = ...  # type: ignore[assignment]
-    /// import bauplan
-    /// client = bauplan.Client()
-    ///
-    /// ctx = client.get_job_context(my_job.id, include_logs=True)
-    /// print(f"ref: {ctx.ref}, project: {ctx.project_name}")
-    /// for log in ctx.logs:
-    ///     print(f"[{log.level}] {log.message}")
-    /// ```
-    ///
-    /// Parameters:
-    ///     job: Union[str, Job]: A job ID or a Job instance.
-    ///     include_logs: bool: Whether to include logs in the response.
-    ///     include_snapshot: bool: Whether to include the code snapshot in the response.
-    /// Returns:
-    ///     A `bauplan.schema.JobContext` object containing the job details, and optionally logs and snapshot.
-    #[pyo3(signature = (job: "str | Job", *, include_logs=false, include_snapshot=false) -> "JobContext")]
-    fn get_job_context(
-        &self,
-        job: Py<PyAny>,
-        include_logs: bool,
-        include_snapshot: bool,
-    ) -> PyResult<JobContext> {
-        Err(PyNotImplementedError::new_err(
-            "get_job_context is not implemented yet",
-        ))
-    }
-
-    /// EXPERIMENTAL: Get context for multiple jobs.
-    ///
-    /// ```python
-    /// #! my_job: bauplan.schema.Job = ...  # type: ignore[assignment]
-    /// import bauplan
-    /// client = bauplan.Client()
-    ///
-    /// contexts = client.get_job_contexts([my_job], include_logs=True)
-    /// for ctx in contexts:
-    ///     print(f"{ctx.id}: {ctx.project_name} on {ctx.ref}")
-    /// ```
-    ///
-    /// Parameters:
-    ///     jobs: list[Union[str, Job]]: A list of job IDs or Job instances.
-    ///     include_logs: bool: Whether to include logs in the response.
-    ///     include_snapshot: bool: Whether to include the code snapshot in the response.
-    /// Returns:
-    ///     A list of `bauplan.schema.JobContext` objects containing the job details, and optionally logs and snapshot.
-    #[pyo3(signature = (jobs: "str | list[str] | list[Job]", *, include_logs=false, include_snapshot=false) -> "list[JobContext]")]
-    fn get_job_contexts(
-        &self,
-        jobs: Py<PyAny>,
-        include_logs: bool,
-        include_snapshot: bool,
-    ) -> PyResult<Vec<JobContext>> {
-        Err(PyNotImplementedError::new_err(
-            "get_job_contexts is not implemented yet",
-        ))
-    }
-
-    /// EXPERIMENTAL: Cancel a job by ID.
-    ///
-    /// ```python
-    /// import bauplan
-    /// client = bauplan.Client()
-    ///
-    /// # Kick off a pipeline without blocking, then cancel it if it's taking too long
-    /// state = client.run(
-    ///     project_dir='./my_pipeline',
-    ///     ref='username.dev_branch',
-    ///     detach=True,
-    /// )
-    /// if state.job_id:
-    ///     client.cancel_job(state.job_id)
-    /// ```
-    ///
-    /// Parameters:
-    ///     job_id: A job ID
-    #[pyo3(signature = (job_id, /) -> "None")]
-    fn cancel_job(&self, job_id: &str) -> PyResult<()> {
-        Err(PyNotImplementedError::new_err(
-            "cancel_job is not implemented yet",
-        ))
+    /// Raises:
+    ///     `bauplan.exceptions.JobNotFoundError`: if the job does not exist.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user can't cancel jobs.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
+    #[pyo3(signature = (job_id: "str") -> "Job")]
+    fn cancel_job(&self, py: Python<'_>, job_id: String) -> PyResult<PyJob> {
+        let client = self.jobs();
+        let job = py.detach(|| client.cancel_job(job_id)).map_err(api_error)?;
+        Ok(job.into())
     }
 }

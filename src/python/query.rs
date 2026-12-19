@@ -1,75 +1,118 @@
 //! Query operations.
 
+mod stream;
+
 use std::{collections::HashMap, path::PathBuf};
 
+use arrow_array::RecordBatch;
+use arrow_schema::{ArrowError, SchemaRef};
+use bauplan_api::job::JobWithTasks;
+use futures::stream::BoxStream;
 use pyo3::{exceptions::PyNotImplementedError, prelude::*};
 
-use super::{Client, namespace::NamespaceArg, refs::RefArg};
+use super::Client;
+use super::job::PyJobWithTasks;
+pub(crate) use stream::QueryResult;
+
+type Batches = BoxStream<'static, Result<RecordBatch, ArrowError>>;
+
+impl Client {
+    #[expect(unused_variables)]
+    #[allow(clippy::too_many_arguments)]
+    fn run_query(
+        &self,
+        query: &str,
+        r#ref: String,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        cache: bool,
+        max_rows: Option<u64>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
+    ) -> PyResult<(JobWithTasks, SchemaRef, Batches)> {
+        Err(PyNotImplementedError::new_err(
+            "query is not implemented yet",
+        ))
+    }
+}
 
 #[pymethods]
-#[expect(unused_variables)]
 impl Client {
-    /// Execute a SQL query and return the results as a pyarrow.Table.
-    /// Note that this function uses Arrow also internally, resulting
-    /// in a fast data transfer.
-    ///
-    /// If you prefer to return the results as a pandas DataFrame, use
-    /// the `to_pandas` function of pyarrow.Table.
+    /// Execute a SQL query and return its job and an Arrow stream.
     ///
     /// ```python
     /// import bauplan
     ///
     /// client = bauplan.Client()
-    ///
-    /// # query the table and return result set as an arrow Table
-    /// my_table = client.query(
-    ///     query='SELECT avg(Age) as average_age FROM bauplan.titanic',
-    ///     ref='my_ref_or_branch_name',
-    /// )
-    ///
-    /// # efficiently cast the table to a pandas DataFrame
-    /// df = my_table.to_pandas()
+    /// result = client.query("SELECT avg(Age) AS average_age FROM bauplan.titanic", ref="main")
+    /// print(result.job.id)
+    /// table = result.to_arrow().read_all()
     /// ```
     ///
     /// Parameters:
-    ///     query: The Bauplan query to execute.
-    ///     ref: The ref, branch name or tag name to query from.
-    ///     max_rows: The maximum number of rows to return; default: `None` (no limit).
-    ///     cache: Whether to enable or disable caching for the query.
-    ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
-    ///     args: Additional arguments to pass to the query (default: None).
-    ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
+    ///     query: The SQL query to execute. Column and table names are case-sensitive.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Values to bind to the SQL placeholders.
+    ///     cache: Whether to use cached query results.
+    ///     max_rows: The maximum number of rows to return. If `None`, no limit is applied.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `7`.
+    ///     timeout_seconds: How long the query may take, in seconds. Defaults to `600`. Set to `None` for no deadline.
     /// Returns:
-    ///     The query results as a `pyarrow.Table`.
+    ///     A `bauplan.QueryResult`. The stream can be consumed once.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.BauplanQueryError`: if the query fails during execution.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot execute the query.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
     #[pyo3(signature = (
         query: "str",
+        r#ref: "str",
         *,
-        r#ref: "str | Ref | None" = None,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+        cache: "bool" = true,
         max_rows: "int | None" = None,
-        cache: "Literal['on', 'off'] | None" = None,
-        namespace: "str | Namespace | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
-    ) -> "pyarrow.Table")]
+        priority: "int" = 7,
+        timeout_seconds: "int | None" = 600,
+    ) -> "QueryResult")]
     #[allow(clippy::too_many_arguments)]
     fn query(
         &self,
+        py: Python<'_>,
         query: &str,
-        r#ref: Option<RefArg>,
+        r#ref: String,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        cache: bool,
         max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<NamespaceArg>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
-    ) -> PyResult<Py<PyAny>> {
-        Err(PyNotImplementedError::new_err(
-            "query is not implemented yet",
-        ))
-    }
+        priority: u8,
+        timeout_seconds: Option<u32>,
+    ) -> PyResult<QueryResult> {
+        let (job, schema, batches) = py.detach(|| {
+            self.run_query(
+                query,
+                r#ref,
+                namespace,
+                parameters,
+                cache,
+                max_rows,
+                priority,
+                timeout_seconds,
+            )
+        })?;
 
+        let job = PyJobWithTasks::new(py, job)?;
+        Ok(QueryResult::new(job, schema, batches))
+    }
+}
+
+#[pymethods]
+#[expect(unused_variables)]
+impl Client {
     /// Execute a SQL query and return the results as a generator, where each row is
     /// a Python dictionary.
     ///
@@ -88,39 +131,47 @@ impl Client {
     /// ```
     ///
     /// Parameters:
-    ///     query: The Bauplan query to execute.
-    ///     ref: The ref, branch name or tag name to query from.
-    ///     max_rows: The maximum number of rows to return; default: `None` (no limit).
-    ///     cache: Whether to enable or disable caching for the query.
-    ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
-    ///     args: Additional arguments to pass to the query (default: `None`).
-    ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
+    ///     query: The SQL query to execute. Column and table names are case-sensitive.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Values to bind to the SQL placeholders.
+    ///     cache: Whether to use cached query results.
+    ///     max_rows: The maximum number of rows to return. If `None`, no limit is applied.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `7`.
+    ///     timeout_seconds: How long the query may take, in seconds. Defaults to `600`. Set to `None` for no deadline.
     ///
     /// Yields:
     ///     A dictionary representing a row of query results.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.BauplanQueryError`: if the query fails during execution.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot execute the query.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
     #[pyo3(signature = (
         query: "str",
+        r#ref: "str",
         *,
-        r#ref: "str | Ref | None" = None,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+        cache: "bool" = true,
         max_rows: "int | None" = None,
-        cache: "Literal['on', 'off'] | None" = None,
-        namespace: "str | Namespace | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
+        priority: "int" = 7,
+        timeout_seconds: "int | None" = 600,
     ) -> "typing.Iterator[dict[str, typing.Any]]")]
     #[allow(clippy::too_many_arguments)]
     fn query_to_generator(
         &self,
         query: &str,
-        r#ref: Option<RefArg>,
+        r#ref: String,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        cache: bool,
         max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<NamespaceArg>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
     ) -> PyResult<Py<PyAny>> {
         Err(PyNotImplementedError::new_err(
             "query_to_generator is not implemented yet",
@@ -133,49 +184,57 @@ impl Client {
     /// import bauplan
     /// client = bauplan.Client()
     ///
-    /// # query the table and iterate through the results one row at a time
     /// client.query_to_parquet_file(
-    ///     path='/tmp/out.parquet',
     ///     query='SELECT Name, Age FROM bauplan.titanic LIMIT 100',
     ///     ref='my_ref_or_branch_name',
+    ///     path='/tmp/out.parquet',
     /// )
     /// ```
     ///
     /// Parameters:
-    ///     path: The name or path of the file parquet to write the results to.
-    ///     query: The Bauplan query to execute.
-    ///     ref: The ref, branch name or tag name to query from.
-    ///     max_rows: The maximum number of rows to return; default: `None` (no limit).
-    ///     cache: Whether to enable or disable caching for the query.
-    ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
-    ///     args: Additional arguments to pass to the query (default: None).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
+    ///     query: The SQL query to execute. Column and table names are case-sensitive.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     path: The path of the Parquet file to write.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Values to bind to the SQL placeholders.
+    ///     cache: Whether to use cached query results.
+    ///     max_rows: The maximum number of rows to return. If `None`, no limit is applied.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `7`.
+    ///     timeout_seconds: How long the query may take, in seconds. Defaults to `600`. Set to `None` for no deadline.
     /// Returns:
     ///     The path of the file written.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.BauplanQueryError`: if the query fails during execution.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot execute the query.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
     #[pyo3(signature = (
-        path: "str | pathlib.Path",
         query: "str",
+        r#ref: "str",
         *,
-        r#ref: "str | Ref | None" = None,
+        path: "str | pathlib.Path",
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+        cache: "bool" = true,
         max_rows: "int | None" = None,
-        cache: "Literal['on', 'off'] | None" = None,
-        namespace: "str | Namespace | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
+        priority: "int" = 7,
+        timeout_seconds: "int | None" = 600,
     ) -> "pathlib.Path")]
     #[allow(clippy::too_many_arguments)]
     fn query_to_parquet_file(
         &self,
-        path: PathBuf,
         query: &str,
-        r#ref: Option<RefArg>,
+        r#ref: String,
+        path: PathBuf,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        cache: bool,
         max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<NamespaceArg>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
     ) -> PyResult<PathBuf> {
         Err(PyNotImplementedError::new_err(
             "query_to_parquet_file is not implemented yet",
@@ -188,49 +247,57 @@ impl Client {
     /// import bauplan
     /// client = bauplan.Client()
     ///
-    /// # query the table and iterate through the results one row at a time
     /// client.query_to_csv_file(
-    ///     path='/tmp/out.csv',
     ///     query='SELECT Name, Age FROM bauplan.titanic LIMIT 100',
     ///     ref='my_ref_or_branch_name',
+    ///     path='/tmp/out.csv',
     /// )
     /// ```
     ///
     /// Parameters:
-    ///     path: The name or path of the file csv to write the results to.
-    ///     query: The Bauplan query to execute.
-    ///     ref: The ref, branch name or tag name to query from.
-    ///     max_rows: The maximum number of rows to return; default: `None` (no limit).
-    ///     cache: Whether to enable or disable caching for the query.
-    ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
-    ///     args: Additional arguments to pass to the query (default: None).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
+    ///     query: The SQL query to execute. Column and table names are case-sensitive.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     path: The path of the CSV file to write.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Values to bind to the SQL placeholders.
+    ///     cache: Whether to use cached query results.
+    ///     max_rows: The maximum number of rows to return. If `None`, no limit is applied.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `7`.
+    ///     timeout_seconds: How long the query may take, in seconds. Defaults to `600`. Set to `None` for no deadline.
     /// Returns:
     ///     The path of the file written.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.BauplanQueryError`: if the query fails during execution.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot execute the query.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
     #[pyo3(signature = (
-        path: "str | pathlib.Path",
         query: "str",
+        r#ref: "str",
         *,
-        r#ref: "str | Ref | None" = None,
+        path: "str | pathlib.Path",
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+        cache: "bool" = true,
         max_rows: "int | None" = None,
-        cache: "Literal['on', 'off'] | None" = None,
-        namespace: "str | Namespace | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
+        priority: "int" = 7,
+        timeout_seconds: "int | None" = 600,
     ) -> "pathlib.Path")]
     #[allow(clippy::too_many_arguments)]
     fn query_to_csv_file(
         &self,
-        path: PathBuf,
         query: &str,
-        r#ref: Option<RefArg>,
+        r#ref: String,
+        path: PathBuf,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        cache: bool,
         max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<NamespaceArg>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
     ) -> PyResult<PathBuf> {
         Err(PyNotImplementedError::new_err(
             "query_to_csv_file is not implemented yet",
@@ -243,120 +310,63 @@ impl Client {
     /// import bauplan
     /// client = bauplan.Client()
     ///
-    /// # query the table and iterate through the results one row at a time
     /// client.query_to_json_file(
-    ///     path='/tmp/out.json',
     ///     query='SELECT Name, Age FROM bauplan.titanic LIMIT 100',
     ///     ref='my_ref_or_branch_name',
+    ///     path='/tmp/out.json',
     /// )
     /// ```
     ///
     /// Parameters:
-    ///     path: The name or path of the file json to write the results to.
-    ///     query: The Bauplan query to execute.
-    ///     file_format: The format to write the results in; default: `json`. Allowed values are 'json' and 'jsonl'.
-    ///     ref: The ref, branch name or tag name to query from.
-    ///     max_rows: The maximum number of rows to return; default: `None` (no limit).
-    ///     cache: Whether to enable or disable caching for the query.
-    ///     namespace: The Namespace to run the query in. If not set, the query will be run in the default namespace for your account.
-    ///     args: Additional arguments to pass to the query (default: None).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
+    ///     query: The SQL query to execute. Column and table names are case-sensitive.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     path: The path of the JSON file to write.
+    ///     file_format: The output format, either `"json"` or `"jsonl"`.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Values to bind to the SQL placeholders.
+    ///     cache: Whether to use cached query results.
+    ///     max_rows: The maximum number of rows to return. If `None`, no limit is applied.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `7`.
+    ///     timeout_seconds: How long the query may take, in seconds. Defaults to `600`. Set to `None` for no deadline.
     /// Returns:
     ///     The path of the file written.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.BauplanQueryError`: if the query fails during execution.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot execute the query.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when the request does not reach the server.
     #[pyo3(signature = (
-        path: "str | pathlib.Path",
         query: "str",
+        r#ref: "str",
         *,
+        path: "str | pathlib.Path",
         file_format: "Literal['json', 'jsonl']" = "json",
-        r#ref: "str | Ref | None" = None,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+        cache: "bool" = true,
         max_rows: "int | None" = None,
-        cache: "Literal['on', 'off'] | None" = None,
-        namespace: "str | Namespace | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
+        priority: "int" = 7,
+        timeout_seconds: "int | None" = 600,
     ) -> "pathlib.Path")]
     #[allow(clippy::too_many_arguments)]
     fn query_to_json_file(
         &self,
-        path: PathBuf,
         query: &str,
+        r#ref: String,
+        path: PathBuf,
         file_format: &str,
-        r#ref: Option<RefArg>,
+        namespace: Option<String>,
+        parameters: Option<HashMap<String, Py<PyAny>>>,
+        cache: bool,
         max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<NamespaceArg>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
     ) -> PyResult<PathBuf> {
         Err(PyNotImplementedError::new_err(
             "query_to_json_file is not implemented yet",
-        ))
-    }
-
-    /// Execute a table scan (with optional filters) and return the results as an arrow Table.
-    ///
-    /// Note that this function uses SQLGlot to compose a safe SQL query,
-    /// and then internally defer to the `query` function for the actual
-    /// scan.
-    /// ```python
-    /// import bauplan
-    /// client = bauplan.Client()
-    ///
-    /// # run a table scan over the data lake
-    /// # filters are passed as a string
-    /// my_table = client.scan(
-    ///     table='titanic',
-    ///     ref='my_ref_or_branch_name',
-    ///     namespace='bauplan',
-    ///     columns=['Name'],
-    ///     filters='Age < 30',
-    /// )
-    /// ```
-    ///
-    /// Parameters:
-    ///     table: The table to scan.
-    ///     ref: The ref, branch name or tag name to scan from.
-    ///     columns: The columns to return (default: `None`).
-    ///     filters: The filters to apply (default: `None`).
-    ///     limit: The maximum number of rows to return (default: `None`).
-    ///     cache: Whether to enable or disable caching for the query.
-    ///     namespace: The Namespace to run the scan in. If not set, the scan will be run in the default namespace for your account.
-    ///     args: dict of arbitrary args to pass to the backend.
-    ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 600 seconds.
-    /// Returns:
-    ///     The scan results as a `pyarrow.Table`.
-    #[pyo3(signature = (
-        table: "str | Table",
-        *,
-        r#ref: "str | Ref | None" = None,
-        columns: "list[str] | None" = None,
-        filters: "str | None" = None,
-        limit: "int | None" = None,
-        cache: "Literal['on', 'off'] | None" = None,
-        namespace: "str | Namespace | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
-    ) -> "pyarrow.Table")]
-    #[allow(clippy::too_many_arguments)]
-    fn scan(
-        &self,
-        table: &str,
-        r#ref: Option<RefArg>,
-        columns: Option<Vec<String>>,
-        filters: Option<&str>,
-        limit: Option<usize>,
-        cache: Option<&str>,
-        namespace: Option<NamespaceArg>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
-    ) -> PyResult<Py<PyAny>> {
-        Err(PyNotImplementedError::new_err(
-            "scan is not implemented yet",
         ))
     }
 }

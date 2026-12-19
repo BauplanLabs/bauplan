@@ -49,12 +49,12 @@ SDK_PAGE_DESCRIPTIONS = {
 # Single pass over three mutually exclusive patterns:
 #   bauplan.module.Name  — full_ref=bauplan.module.Name, name=Name (dotted)
 #   Client.method        — full_ref=Client.method,       name=method
-#   bauplan.ClassName    — full_ref=bauplan.InfoState,   name=InfoState (short)
+#   bauplan.ClassName    — full_ref=bauplan.QueryResult, name=QueryResult (short)
 # The short form also covers lowercase names, for the model/expectation/python
 # decorators. Names that aren't registered (bauplan.schema, bauplan.leaf_table)
 # simply miss the lookup and pass through unlinked.
-# Methods register as full_ref ("Client.run"); classes register as name ("InfoState"),
-# so bauplan.InfoState in prose needs the name fallback to match.
+# Methods register as full_ref ("Client.run"); classes register as name ("QueryResult"),
+# so bauplan.QueryResult in prose needs the name fallback to match.
 _REF_PATTERN = re.compile(
     r'(?P<open>`?)'
     r'(?P<full>'
@@ -137,7 +137,7 @@ class TypeLinker:
         Handles three forms:
         - ``bauplan.module.Name``  (e.g. bauplan.schema.TableWithMetadata)
         - ``Client.method``        (e.g. Client.get_table)
-        - ``bauplan.Name``         (e.g. bauplan.InfoState)
+        - ``bauplan.Name``         (e.g. bauplan.QueryResult)
 
         Code blocks (``` fenced) are left untouched.
         """
