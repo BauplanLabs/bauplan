@@ -6,18 +6,7 @@ pub(crate) const RED: Style = AnsiColor::Red.on_default();
 pub(crate) const GREEN: Style = AnsiColor::Green.on_default();
 pub(crate) const YELLOW: Style = AnsiColor::Yellow.on_default();
 pub(crate) const BLUE: Style = AnsiColor::Blue.on_default();
-pub(crate) const CYAN: Style = AnsiColor::Cyan.on_default();
 pub(crate) const HEADER: Style = AnsiColor::White.on_default().bold();
-
-/// A styled static string, const-constructible and `Display`.
-#[derive(Clone, Copy)]
-pub(crate) struct Styled(pub Style, pub &'static str);
-
-impl std::fmt::Display for Styled {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}{}{:#}", self.0, self.1, self.0)
-    }
-}
 
 pub(crate) struct CliExamples(pub &'static str);
 

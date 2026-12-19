@@ -34,21 +34,21 @@ pub mod schema {
 
     // Jobs
     #[pymodule_export]
-    use crate::grpc::job::Job;
-    #[pymodule_export]
-    use crate::grpc::job::JobKind;
-    #[pymodule_export]
-    use crate::grpc::job::JobState;
-    #[pymodule_export]
     use crate::python::job::DAGEdge;
     #[pymodule_export]
     use crate::python::job::DAGNode;
     #[pymodule_export]
+    use crate::python::job::Job;
+    #[pymodule_export]
     use crate::python::job::JobContext;
+    #[pymodule_export]
+    use crate::python::job::JobKind;
     #[pymodule_export]
     use crate::python::job::JobLogEvent;
     #[pymodule_export]
     use crate::python::job::JobLogLevel;
     #[pymodule_export]
     use crate::python::job::JobLogStream;
+    #[pymodule_export]
+    use crate::python::job::JobState;
 }

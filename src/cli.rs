@@ -9,20 +9,16 @@ mod namespace;
 mod parameter;
 mod query;
 mod run;
-mod spinner;
 mod table;
 mod tag;
 mod yaml;
 
-use std::{io::Write as _, str::FromStr, time};
+use std::{str::FromStr, time};
 
 use color::*;
 
 use anyhow::bail;
-use bauplan::{
-    ApiError, ApiErrorKind, ApiRequest, ApiResponse, Profile,
-    grpc::{self, generated as commanderpb},
-};
+use bauplan::{ApiError, ApiErrorKind, ApiRequest, ApiResponse, Profile};
 
 use clap::{Parser, Subcommand};
 use opentelemetry::trace::{SpanId, TraceFlags, TraceId};
@@ -85,10 +81,6 @@ impl KeyValue {
     fn as_strs(&self) -> (&str, &str) {
         (&self.0, &self.1)
     }
-
-    fn into_strings(self) -> (String, String) {
-        (self.0, self.1)
-    }
 }
 
 impl FromStr for KeyValue {
@@ -101,10 +93,6 @@ impl FromStr for KeyValue {
 
         Ok(KeyValue(left.to_owned(), right.to_owned()))
     }
-}
-
-pub(crate) fn on_off(value: bool) -> String {
-    if value { "on" } else { "off" }.to_string()
 }
 
 #[derive(Debug, clap::Args)]
@@ -159,13 +147,11 @@ pub(crate) enum Command {
 pub(crate) struct Cli {
     pub(crate) profile: Profile,
     pub(crate) global: GlobalArgs,
-    pub(crate) timeout: Option<time::Duration>,
     pub(crate) agent: ureq::Agent,
-    pub(crate) multiprogress: indicatif::MultiProgress,
     pub(crate) trace_id: TraceId,
 }
 
-pub(crate) fn run(args: Args, multiprogress: indicatif::MultiProgress) -> anyhow::Result<()> {
+pub(crate) fn run(args: Args) -> anyhow::Result<()> {
     // Some commands don't require any config.
     match args.command {
         Command::Version => {
@@ -209,9 +195,7 @@ pub(crate) fn run(args: Args, multiprogress: indicatif::MultiProgress) -> anyhow
     let cli = Cli {
         profile,
         global: args.global,
-        timeout,
         agent,
-        multiprogress,
         trace_id,
     };
 
@@ -219,27 +203,18 @@ pub(crate) fn run(args: Args, multiprogress: indicatif::MultiProgress) -> anyhow
         Command::Version => unreachable!(),
         Command::Config(_) => unreachable!(),
         Command::Init(_) => unreachable!(),
-        Command::Parameter(args) => parameter::handle(&cli, args),
-        Command::Info => with_rt(handle_info(&cli)),
-        Command::Run(args) => run::handle(&cli, args),
+        Command::Parameter(args) => parameter::handle(args),
+        Command::Info => bail!("info is not implemented yet"),
+        Command::Run(_) => bail!("run is not implemented yet"),
         Command::Branch(args) => branch::handle(&cli, args),
         Command::Tag(args) => tag::handle(&cli, args),
         Command::Commit(args) => commit::handle(&cli, args),
         Command::Namespace(args) => namespace::handle(&cli, args),
         Command::Table(args) => table::handle(&cli, args),
-        Command::Query(args) => with_rt(query::handle(&cli, args)),
-        Command::Job(args) => with_rt(job::handle(&cli, args)),
+        Command::Query(_) => bail!("query is not implemented yet"),
+        Command::Job(args) => job::handle(args),
         Command::Checkout(args) => checkout::handle(&cli, args),
     }
-}
-
-fn with_rt<T, F: Future<Output = T>>(f: F) -> T {
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
-    let _guard = rt.enter();
-    rt.block_on(f)
 }
 
 impl Cli {
@@ -264,93 +239,10 @@ impl Cli {
         let resp = <T::Response as ApiResponse>::from_response(resp.map(ureq::Body::into_reader))?;
         Ok(resp)
     }
-
-    /// Wraps a gRPC request message with a `traceparent` metadata header.
-    pub(crate) fn traced<T>(&self, msg: T) -> tonic::Request<T> {
-        let mut req = tonic::Request::new(msg);
-        req.metadata_mut()
-            .insert("traceparent", self.traceparent().parse().unwrap());
-        req
-    }
 }
 
 pub(crate) fn api_err_kind(err: &anyhow::Error) -> Option<&ApiErrorKind> {
     err.downcast_ref::<ApiError>()?.kind()
-}
-
-pub(crate) fn format_grpc_status(status: tonic::Status) -> anyhow::Error {
-    anyhow::anyhow!("{:?}: {}", status.code(), status.message())
-}
-
-async fn handle_info(cli: &Cli) -> anyhow::Result<()> {
-    let mut out = anstream::stdout().lock();
-
-    let mut client = grpc::Client::new_lazy(
-        &cli.profile,
-        cli.timeout.unwrap_or(time::Duration::from_secs(5)),
-    )?;
-
-    let resp = client
-        .get_bauplan_info(cli.traced(commanderpb::GetBauplanInfoRequest::default()))
-        .await
-        .map_err(format_grpc_status)?
-        .into_inner();
-
-    let profile_name = &cli.profile.name;
-    let active_branch = cli.profile.active_branch.as_deref().unwrap_or("main");
-
-    writeln!(&mut out, "{GREEN}{:<35}{GREEN:#} {profile_name}", "Profile")?;
-    writeln!(
-        &mut out,
-        "{GREEN}{:<35}{GREEN:#} {active_branch}",
-        "Active branch"
-    )?;
-    writeln!(
-        &mut out,
-        "{GREEN}{:<35}{GREEN:#} {}",
-        "Client Version",
-        env!("BPLN_VERSION")
-    )?;
-
-    if let Some(user) = resp.user_info {
-        writeln!(&mut out, "\n{HEADER}User{HEADER:#}")?;
-        writeln!(&mut out, "{BLUE}{:<35}{BLUE:#} {}", "ID", user.id)?;
-        writeln!(
-            &mut out,
-            "{BLUE}{:<35}{BLUE:#} {}",
-            "Username", user.username
-        )?;
-        writeln!(
-            &mut out,
-            "{BLUE}{:<35}{BLUE:#} {} {}",
-            "Full Name", user.first_name, user.last_name
-        )?;
-    } else if !resp.user.is_empty() {
-        writeln!(&mut out, "{BLUE}{:<35}{BLUE:#} {}", "Username", resp.user)?;
-    }
-
-    if let Some(org) = resp.organization_info {
-        writeln!(&mut out, "\n{HEADER}Organization{HEADER:#}")?;
-        writeln!(&mut out, "{BLUE}{:<35}{BLUE:#} {}", "ID", org.id)?;
-        writeln!(&mut out, "{BLUE}{:<35}{BLUE:#} {}", "Name", org.name)?;
-        if let Some(key) = &org.default_parameter_secret_key {
-            writeln!(&mut out, "{BLUE}{:<35}{BLUE:#} {key}", "Default Secret Key")?;
-            if let Some(pkey) = &org.default_parameter_secret_public_key {
-                writeln!(
-                    &mut out,
-                    "{BLUE}{:<35}{BLUE:#} {pkey}",
-                    "Default Secret Public Key"
-                )?;
-            }
-        }
-    }
-
-    writeln!(&mut out, "\n{HEADER}Runners{HEADER:#}")?;
-    for runner in resp.runners {
-        writeln!(&mut out, "╰ {}", runner.hostname)?;
-    }
-
-    Ok(())
 }
 
 #[cfg(test)]

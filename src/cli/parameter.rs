@@ -1,15 +1,11 @@
 use std::{
     io::Write,
     path::{Path, PathBuf},
-    time,
 };
 
-use crate::cli::{Cli, color::*, format_grpc_status, with_rt, yaml};
+use crate::cli::{color::*, yaml};
 use anyhow::{Context as _, anyhow, bail};
-use bauplan::{
-    grpc::{self, generated as commanderpb},
-    project::{ParameterDefault, ParameterType, ParameterValue, ProjectFile},
-};
+use bauplan::project::{ParameterDefault, ParameterType, ParameterValue, ProjectFile};
 use resolve_path::PathResolveExt as _;
 use tabwriter::TabWriter;
 
@@ -127,11 +123,11 @@ pub(crate) struct ParameterSetArgs {
     pub project_dir: Option<PathBuf>,
 }
 
-pub(crate) fn handle(cli: &Cli, args: ParameterArgs) -> anyhow::Result<()> {
+pub(crate) fn handle(args: ParameterArgs) -> anyhow::Result<()> {
     match args.command {
         ParameterCommand::Ls(args) => list_parameters(args),
         ParameterCommand::Rm(args) => remove_parameter(args),
-        ParameterCommand::Set(args) => set_parameter(cli, args),
+        ParameterCommand::Set(args) => set_parameter(args),
     }
 }
 
@@ -168,7 +164,7 @@ fn remove_parameter(args: ParameterRmArgs) -> anyhow::Result<()> {
     print_parameters(&project)
 }
 
-fn set_parameter(cli: &Cli, args: ParameterSetArgs) -> anyhow::Result<()> {
+fn set_parameter(args: ParameterSetArgs) -> anyhow::Result<()> {
     validate_parameter_name(&args.name)?;
 
     if args.default_value.is_some() && args.file.is_some() {
@@ -205,27 +201,7 @@ fn set_parameter(cli: &Cli, args: ParameterSetArgs) -> anyhow::Result<()> {
             param.param_type = t;
         }
 
-        let value = match param.param_type {
-            ParameterType::Secret => {
-                // Fetch the org-wide public key from commander.
-                let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(5));
-
-                let req = cli.traced(commanderpb::GetBauplanInfoRequest::default());
-                let (key_name, key) = with_rt(async {
-                    let mut client = grpc::Client::new_lazy(&cli.profile, timeout)?;
-
-                    client
-                        .org_default_public_key(req)
-                        .await
-                        .map_err(format_grpc_status)
-                        .context("Failed to fetch organization-default public key")
-                })?;
-
-                ParameterValue::encrypt_secret(key_name, &key, project.project.id, v)?
-            }
-            _ => parse_parameter(param.param_type, &v)?,
-        };
-
+        let value = parse_parameter(param.param_type, &v)?;
         param.update_default(value)?;
     }
 
@@ -308,7 +284,7 @@ fn write_parameter(
     Ok(())
 }
 
-pub(crate) fn resolve_project_dir(arg: Option<&Path>) -> std::io::Result<PathBuf> {
+fn resolve_project_dir(arg: Option<&Path>) -> std::io::Result<PathBuf> {
     if let Some(p) = arg {
         Ok(p.try_resolve()?.into_owned())
     } else {
@@ -316,7 +292,7 @@ pub(crate) fn resolve_project_dir(arg: Option<&Path>) -> std::io::Result<PathBuf
     }
 }
 
-pub(crate) fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
+fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
     if name.trim().is_empty() {
         bail!("empty parameter name");
     }
@@ -328,12 +304,7 @@ pub(crate) fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Parse a raw parameter string as a value. Should only be called for
-/// non-secret parameters.
-pub(crate) fn parse_parameter(
-    param_type: ParameterType,
-    value: &str,
-) -> anyhow::Result<ParameterValue> {
+fn parse_parameter(param_type: ParameterType, value: &str) -> anyhow::Result<ParameterValue> {
     let ctx = || format!("invalid value {value:?} for {param_type}");
     let parsed = match param_type {
         ParameterType::Int => value.parse().map(ParameterValue::Int).with_context(ctx)?,
@@ -344,7 +315,7 @@ pub(crate) fn parse_parameter(
         ParameterType::Str => ParameterValue::Str(value.to_string()),
         ParameterType::Vault => ParameterValue::Vault(value.to_string()),
         ParameterType::Secret => {
-            panic!("parse_parameter called on secret")
+            bail!("setting a secret parameter is not implemented yet")
         }
     };
 

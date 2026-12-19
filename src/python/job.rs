@@ -1,134 +1,118 @@
-//! Jobs operations.
+//! Job operations.
 
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use pyo3::{Borrowed, exceptions::PyValueError, prelude::*};
+use pyo3::{exceptions::PyNotImplementedError, prelude::*};
 use serde::Serialize;
-use tonic::Request;
 
-use crate::{
-    PaginatedResponse,
-    grpc::{
-        generated as commanderpb,
-        job::{Job, JobKind, JobState},
-    },
-    python::{detach, exceptions::BauplanError, paginate::PyPaginator},
-};
+use super::{Client, paginate::PyPaginator};
 
-use super::Client;
+/// The execution state of a job.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[pyclass(
+    module = "bauplan.schema",
+    rename_all = "SCREAMING_SNAKE_CASE",
+    from_py_object,
+    eq,
+    str
+)]
+pub(crate) enum JobState {
+    #[default]
+    Unspecified,
+    NotStarted,
+    Running,
+    Complete,
+    Abort,
+    Fail,
+    Other,
+}
 
-/// Accepts a job ID or Job object.
-#[derive(Debug, Default)]
-pub(crate) struct JobArg(pub String);
-
-impl<'a, 'py> FromPyObject<'a, 'py> for JobArg {
-    type Error = PyErr;
-
-    fn extract(ob: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        if let Ok(s) = ob.extract::<String>() {
-            Ok(JobArg(s))
-        } else if let Ok(job) = ob.extract::<PyRef<'_, Job>>() {
-            Ok(JobArg(job.id.clone()))
-        } else {
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "expected str or Job",
-            ))
+impl std::fmt::Display for JobState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            JobState::Unspecified => write!(f, "Unspecified"),
+            JobState::NotStarted => write!(f, "Not Started"),
+            JobState::Running => write!(f, "Running"),
+            JobState::Complete => write!(f, "Complete"),
+            JobState::Abort => write!(f, "Abort"),
+            JobState::Fail => write!(f, "Fail"),
+            JobState::Other => write!(f, "Other"),
         }
     }
 }
 
-/// Accepts a single job ID, a list of job IDs, or list of Job objects.
-#[derive(Debug, Default)]
-pub(crate) struct JobListArg(pub Vec<String>);
+/// The kind of a job.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[pyclass(
+    module = "bauplan.schema",
+    rename_all = "SCREAMING_SNAKE_CASE",
+    from_py_object,
+    eq,
+    str
+)]
+pub(crate) enum JobKind {
+    #[default]
+    Unspecified,
+    Run,
+    Query,
+    ImportPlanCreate,
+    ImportPlanApply,
+    TablePlanCreate,
+    TablePlanCreateApply,
+    TableImport,
+    ExternalTableCreate,
+}
 
-impl<'a, 'py> FromPyObject<'a, 'py> for JobListArg {
-    type Error = PyErr;
-
-    fn extract(ob: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        if let Ok(id) = ob.extract::<String>() {
-            Ok(Self(vec![id]))
-        } else if let Ok(ids) = ob.extract::<Vec<String>>() {
-            Ok(Self(ids))
-        } else if let Ok(jobs) = ob.extract::<Vec<Job>>() {
-            Ok(Self(jobs.iter().map(|j| j.id.clone()).collect()))
-        } else {
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "expected str, list[str], or list[Job]",
-            ))
+impl std::fmt::Display for JobKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            JobKind::Unspecified => write!(f, "Unknown"),
+            JobKind::Run => write!(f, "Run"),
+            JobKind::Query => write!(f, "Query"),
+            JobKind::ImportPlanCreate => write!(f, "ImportPlanCreate"),
+            JobKind::ImportPlanApply => write!(f, "ImportPlanApply"),
+            JobKind::TablePlanCreate => write!(f, "TablePlanCreate"),
+            JobKind::TablePlanCreateApply => write!(f, "TablePlanCreateApply"),
+            JobKind::TableImport => write!(f, "TableImport"),
+            JobKind::ExternalTableCreate => write!(f, "ExternalTableCreate"),
         }
     }
 }
 
-/// Accepts a single status string, JobState enum, or list of either.
-#[derive(Debug, Default)]
-pub(crate) struct JobStateListArg(pub Vec<JobState>);
-
-impl From<JobStateListArg> for Vec<i32> {
-    fn from(states: JobStateListArg) -> Self {
-        states
-            .0
-            .into_iter()
-            .map(|s| commanderpb::JobStateType::from(s) as i32)
-            .collect()
-    }
+/// The record of running a pipeline, query, or an import (see `bauplan.schema.JobKind` for all job kinds).
+#[derive(Debug, Clone, Serialize)]
+#[pyclass(module = "bauplan.schema", from_py_object, get_all)]
+pub(crate) struct Job {
+    /// The unique identifier for this job.
+    id: String,
+    /// The job's current state.
+    status: JobState,
+    /// A human-readable status string (e.g. "running", "complete").
+    human_readable_status: String,
+    /// The type of job (query, run, import, etc.).
+    kind: JobKind,
+    /// The user who submitted the job.
+    user: String,
+    /// When the job was created.
+    created_at: Option<DateTime<Utc>>,
+    /// When the job started executing.
+    started_at: Option<DateTime<Utc>>,
+    /// When the job finished (successfully or not).
+    finished_at: Option<DateTime<Utc>>,
+    /// The runner instance assigned to execute this job.
+    runner: String,
+    /// Error message for failed jobs, when available.
+    error_message: Option<String>,
 }
 
-impl<'a, 'py> FromPyObject<'a, 'py> for JobStateListArg {
-    type Error = PyErr;
-
-    fn extract(ob: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        if let Ok(state) = ob.extract::<JobState>() {
-            Ok(Self(vec![state]))
-        } else if let Ok(s) = ob.extract::<&str>() {
-            let state: JobState = s.parse().map_err(|e: String| PyValueError::new_err(e))?;
-            Ok(Self(vec![state]))
-        } else if let Ok(states) = ob.extract::<Vec<JobState>>() {
-            Ok(Self(states))
-        } else if let Ok(strings) = ob.extract::<Vec<String>>() {
-            let states: Result<Vec<_>, String> = strings.iter().map(|s| s.parse()).collect();
-            Ok(Self(states.map_err(PyValueError::new_err)?))
-        } else {
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "expected str, JobState, list[str], or list[JobState]",
-            ))
-        }
-    }
-}
-
-/// Accepts a single kind string, JobKind enum, or list of either.
-#[derive(Debug, Default)]
-pub(crate) struct JobKindListArg(pub Vec<JobKind>);
-
-impl From<JobKindListArg> for Vec<i32> {
-    fn from(kinds: JobKindListArg) -> Self {
-        kinds
-            .0
-            .into_iter()
-            .map(|k| commanderpb::JobKind::from(k) as i32)
-            .collect()
-    }
-}
-
-impl<'a, 'py> FromPyObject<'a, 'py> for JobKindListArg {
-    type Error = PyErr;
-
-    fn extract(ob: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
-        if let Ok(kind) = ob.extract::<JobKind>() {
-            Ok(Self(vec![kind]))
-        } else if let Ok(s) = ob.extract::<&str>() {
-            let kind: JobKind = s.parse().map_err(|e: String| PyValueError::new_err(e))?;
-            Ok(Self(vec![kind]))
-        } else if let Ok(kinds) = ob.extract::<Vec<JobKind>>() {
-            Ok(Self(kinds))
-        } else if let Ok(strings) = ob.extract::<Vec<String>>() {
-            let kinds: Result<Vec<_>, String> = strings.iter().map(|s| s.parse()).collect();
-            Ok(Self(kinds.map_err(PyValueError::new_err)?))
-        } else {
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "expected str, JobKind, list[str], or list[JobKind]",
-            ))
-        }
+#[pymethods]
+impl Job {
+    fn __repr__(&self) -> String {
+        format!(
+            "Job(id={:?}, kind={:?}, status={}, user={:?})",
+            self.id, self.kind, self.status, self.user,
+        )
     }
 }
 
@@ -140,33 +124,6 @@ pub(crate) enum JobLogStream {
     Stdout,
     #[pyo3(name = "STDERR")]
     Stderr,
-}
-
-impl TryFrom<commanderpb::runtime_log_event::OutputStream> for JobLogStream {
-    type Error = PyErr;
-
-    fn try_from(value: commanderpb::runtime_log_event::OutputStream) -> Result<Self, Self::Error> {
-        match value {
-            commanderpb::runtime_log_event::OutputStream::Stdout => Ok(Self::Stdout),
-            commanderpb::runtime_log_event::OutputStream::Stderr => Ok(Self::Stderr),
-            commanderpb::runtime_log_event::OutputStream::Unspecified => {
-                Err(PyValueError::new_err("invalid OutputStream: UNSPECIFIED"))
-            }
-        }
-    }
-}
-
-impl TryFrom<i32> for JobLogStream {
-    type Error = PyErr;
-
-    fn try_from(value: i32) -> Result<Self, Self::Error> {
-        match commanderpb::runtime_log_event::OutputStream::try_from(value) {
-            Ok(v) => v.try_into(),
-            Err(_) => Err(PyValueError::new_err(format!(
-                "invalid OutputStream: {value}"
-            ))),
-        }
-    }
 }
 
 /// The severity level of a log event.
@@ -183,34 +140,6 @@ pub(crate) enum JobLogLevel {
     Info,
     #[pyo3(name = "TRACE")]
     Trace,
-}
-
-impl TryFrom<commanderpb::runtime_log_event::LogLevel> for JobLogLevel {
-    type Error = PyErr;
-
-    fn try_from(value: commanderpb::runtime_log_event::LogLevel) -> Result<Self, PyErr> {
-        match value {
-            commanderpb::runtime_log_event::LogLevel::Error => Ok(Self::Error),
-            commanderpb::runtime_log_event::LogLevel::Warning => Ok(Self::Warn),
-            commanderpb::runtime_log_event::LogLevel::Debug => Ok(Self::Debug),
-            commanderpb::runtime_log_event::LogLevel::Info => Ok(Self::Info),
-            commanderpb::runtime_log_event::LogLevel::Trace => Ok(Self::Trace),
-            commanderpb::runtime_log_event::LogLevel::Unspecified => {
-                Err(PyValueError::new_err("invalid LogLevel: UNSPECIFIED"))
-            }
-        }
-    }
-}
-
-impl TryFrom<i32> for JobLogLevel {
-    type Error = PyErr;
-
-    fn try_from(value: i32) -> Result<Self, PyErr> {
-        match commanderpb::runtime_log_event::LogLevel::try_from(value) {
-            Ok(v) => Self::try_from(v),
-            Err(_) => Err(PyValueError::new_err(format!("invalid LogLevel: {value}"))),
-        }
-    }
 }
 
 /// A single log message from a job execution. When you output logs within a Python model, they are persisted as `JobLogEvent`s.
@@ -235,24 +164,6 @@ impl JobLogEvent {
     }
 }
 
-impl TryFrom<commanderpb::RuntimeLogEvent> for JobLogEvent {
-    type Error = PyErr;
-
-    fn try_from(log: commanderpb::RuntimeLogEvent) -> Result<Self, Self::Error> {
-        use commanderpb::runtime_log_event::*;
-
-        if LogType::try_from(log.r#type) != Ok(LogType::User) {
-            return Err(PyValueError::new_err("not a user log"));
-        }
-
-        Ok(JobLogEvent {
-            stream: log.output_stream.try_into()?,
-            level: log.level.try_into()?,
-            message: log.msg,
-        })
-    }
-}
-
 /// A node in the job DAG (a model).
 #[derive(Debug, Clone, Serialize)]
 #[pyclass(module = "bauplan.schema", get_all)]
@@ -263,15 +174,6 @@ pub(crate) struct DAGNode {
     name: String,
 }
 
-impl From<commanderpb::ModelNode> for DAGNode {
-    fn from(value: commanderpb::ModelNode) -> Self {
-        DAGNode {
-            id: value.model_id,
-            name: value.model_name,
-        }
-    }
-}
-
 /// A dependency between two `DAGNode` instances, representing dataflow.
 #[derive(Debug, Clone, Serialize)]
 #[pyclass(module = "bauplan.schema", get_all)]
@@ -280,15 +182,6 @@ pub(crate) struct DAGEdge {
     source_model: Option<String>,
     /// The destination model ID.
     destination_model: String,
-}
-
-impl From<commanderpb::ModelEdge> for DAGEdge {
-    fn from(value: commanderpb::ModelEdge) -> Self {
-        DAGEdge {
-            source_model: value.source_id,
-            destination_model: value.destination_id,
-        }
-    }
 }
 
 /// The working context of a job, including its ref, DAG, code snapshot, and logs.
@@ -308,72 +201,8 @@ pub(crate) struct JobContext {
     pub sql_query: Option<String>,
 }
 
-impl TryFrom<commanderpb::JobContext> for JobContext {
-    type Error = PyErr;
-
-    fn try_from(ctx: commanderpb::JobContext) -> Result<Self, Self::Error> {
-        let r#ref = ctx.r#ref.filter(|s| !s.is_empty());
-
-        let tx_ref = ctx.transaction_branch.map(|b| b.name);
-
-        let logs: Vec<JobLogEvent> = ctx
-            .job_events
-            .into_iter()
-            .flat_map(|ev| {
-                if let commanderpb::runner_event::Event::RuntimeUserLog(inner) = ev.event? {
-                    inner.try_into().ok() // Skips non-user logs.
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        let dag_nodes: Vec<DAGNode> = ctx.models.into_iter().map(|m| m.into()).collect();
-        let dag_edges: Vec<DAGEdge> = ctx.model_deps.into_iter().map(|e| e.into()).collect();
-
-        // Decompress code snapshot if present.
-        let snapshot_dict = ctx
-            .code_snapshot
-            .filter(|s| !s.is_empty())
-            .and_then(|data| decompress_snapshot(&data))
-            .unwrap_or_default();
-
-        Ok(Self {
-            id: ctx.job_id,
-            project_id: ctx.project_id,
-            project_name: ctx.project_name,
-            r#ref,
-            tx_ref,
-            logs,
-            dag_nodes,
-            dag_edges,
-            snapshot_dict,
-            error_message: ctx.error_message,
-            sql_query: ctx.sql_query,
-        })
-    }
-}
-
-fn decompress_snapshot(data: &[u8]) -> Option<HashMap<String, String>> {
-    let cursor = std::io::Cursor::new(data);
-    let mut archive = zip::ZipArchive::new(cursor).ok()?;
-
-    let mut snapshot = HashMap::new();
-    for i in 0..archive.len() {
-        let mut file = archive.by_index(i).ok()?;
-        if file.is_dir() {
-            continue;
-        }
-
-        let mut contents = String::new();
-        std::io::Read::read_to_string(&mut file, &mut contents).ok()?;
-        snapshot.insert(file.name().ok()?.into_owned(), contents);
-    }
-
-    Some(snapshot)
-}
-
 #[pymethods]
+#[expect(unused_variables)]
 impl Client {
     /// EXPERIMENTAL: Get a job by ID.
     ///
@@ -391,23 +220,10 @@ impl Client {
     /// Returns:
     ///     A `bauplan.schema.Job` object.
     #[pyo3(signature = (job_id, /) -> "Job")]
-    fn get_job(&self, py: Python<'_>, job_id: &str) -> PyResult<Job> {
-        let mut req = Request::new(commanderpb::GetJobsRequest {
-            job_ids: vec![job_id.to_string()],
-            all_users: true,
-            ..Default::default()
-        });
-        req.set_timeout(self.client_timeout);
-
-        let response = detach(py, self.grpc.clone().get_jobs(req))
-            .map_err(|e| BauplanError::new_err(e.to_string()))?;
-
-        let jobs = response.into_inner().jobs;
-        if jobs.is_empty() {
-            return Err(BauplanError::new_err(format!("job not found: {}", job_id)));
-        }
-
-        Ok(jobs.into_iter().next().unwrap().into())
+    fn get_job(&self, job_id: &str) -> PyResult<Job> {
+        Err(PyNotImplementedError::new_err(
+            "get_job is not implemented yet",
+        ))
     }
 
     /// Get jobs with optional filtering.
@@ -436,10 +252,10 @@ impl Client {
     #[pyo3(signature = (
         *,
         filter_by_current_user=true,
-        filter_by_ids=None,
-        filter_by_users=None,
-        filter_by_kinds=None,
-        filter_by_statuses=None,
+        filter_by_ids: "str | list[str] | list[Job] | None" = None,
+        filter_by_users: "str | list[str] | None" = None,
+        filter_by_kinds: "str | JobKind | list[str] | list[JobKind] | None" = None,
+        filter_by_statuses: "str | JobState | list[str] | list[JobState] | None" = None,
         filter_by_created_after=None,
         filter_by_created_before=None,
         limit=None,
@@ -447,73 +263,18 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn get_jobs(
         &self,
-        py: Python<'_>,
         filter_by_current_user: bool,
-        filter_by_ids: Option<JobListArg>,
-        filter_by_users: Option<JobListArg>,
-        filter_by_kinds: Option<JobKindListArg>,
-        filter_by_statuses: Option<JobStateListArg>,
+        filter_by_ids: Option<Py<PyAny>>,
+        filter_by_users: Option<Py<PyAny>>,
+        filter_by_kinds: Option<Py<PyAny>>,
+        filter_by_statuses: Option<Py<PyAny>>,
         filter_by_created_after: Option<DateTime<Utc>>,
         filter_by_created_before: Option<DateTime<Utc>>,
         limit: Option<usize>,
     ) -> PyResult<PyPaginator> {
-        let filter_created_after = filter_by_created_after.map(|dt| prost_types::Timestamp {
-            seconds: dt.timestamp(),
-            nanos: dt.timestamp_subsec_nanos() as i32,
-        });
-        let filter_created_before = filter_by_created_before.map(|dt| prost_types::Timestamp {
-            seconds: dt.timestamp(),
-            nanos: dt.timestamp_subsec_nanos() as i32,
-        });
-
-        let job_ids = filter_by_ids.unwrap_or_default().0;
-        let filter_users = filter_by_users.unwrap_or_default().0;
-
-        // The server requires all_users to be:
-        //  - true, if filter_users is nonempty
-        //  - false, if only the current user's jobs are desired
-        let all_users = if !filter_users.is_empty() {
-            true
-        } else {
-            !filter_by_current_user
-        };
-
-        let filter_kinds: Vec<i32> = filter_by_kinds.unwrap_or_default().into();
-        let filter_statuses: Vec<i32> = filter_by_statuses.unwrap_or_default().into();
-
-        let client_timeout = self.client_timeout;
-        let mut grpc = self.grpc.clone();
-
-        PyPaginator::new(py, limit, move |py, token, page_limit| {
-            let mut req = Request::new(commanderpb::GetJobsRequest {
-                job_ids: job_ids.clone(),
-                all_users,
-                filter_users: filter_users.clone(),
-                filter_kinds: filter_kinds.clone(),
-                filter_statuses: filter_statuses.clone(),
-                filter_created_after,
-                filter_created_before,
-                max_records: page_limit.unwrap_or_default() as _,
-                pagination_token: token.unwrap_or("").to_string(),
-                ..Default::default()
-            });
-            req.set_timeout(client_timeout);
-
-            let page = detach(py, grpc.get_jobs(req))
-                .map_err(|e| BauplanError::new_err(e.to_string()))?
-                .into_inner();
-
-            let pagination_token = if page.pagination_token.is_empty() {
-                None
-            } else {
-                Some(page.pagination_token)
-            };
-
-            Ok(PaginatedResponse {
-                page: page.jobs.into_iter().map(Job::from).collect(),
-                pagination_token,
-            })
-        })
+        Err(PyNotImplementedError::new_err(
+            "get_jobs is not implemented yet",
+        ))
     }
 
     /// EXPERIMENTAL: Get logs for a job.
@@ -531,31 +292,11 @@ impl Client {
     ///     job: Union[str, Job]: A job ID or a Job instance.
     /// Returns:
     ///     A list of `bauplan.schema.JobLogEvent` objects representing the log events for the job.
-    #[pyo3(signature = (job) -> "list[JobLogEvent]")]
-    fn get_job_logs(&self, py: Python<'_>, job: JobArg) -> PyResult<Vec<JobLogEvent>> {
-        let mut req = Request::new(commanderpb::GetLogsRequest {
-            job_id: job.0,
-            ..Default::default()
-        });
-        req.set_timeout(self.client_timeout);
-
-        let response = detach(py, self.grpc.clone().get_logs(req))
-            .map_err(|e| BauplanError::new_err(e.to_string()))?;
-
-        let events: Vec<JobLogEvent> = response
-            .into_inner()
-            .events
-            .into_iter()
-            .filter_map(|ev| {
-                if let commanderpb::runner_event::Event::RuntimeUserLog(log) = ev.event? {
-                    log.try_into().ok()
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        Ok(events)
+    #[pyo3(signature = (job: "str | Job") -> "list[JobLogEvent]")]
+    fn get_job_logs(&self, job: Py<PyAny>) -> PyResult<Vec<JobLogEvent>> {
+        Err(PyNotImplementedError::new_err(
+            "get_job_logs is not implemented yet",
+        ))
     }
 
     /// EXPERIMENTAL: Get context for a job by ID.
@@ -577,43 +318,16 @@ impl Client {
     ///     include_snapshot: bool: Whether to include the code snapshot in the response.
     /// Returns:
     ///     A `bauplan.schema.JobContext` object containing the job details, and optionally logs and snapshot.
-    #[pyo3(signature = (job, *, include_logs=false, include_snapshot=false) -> "JobContext")]
+    #[pyo3(signature = (job: "str | Job", *, include_logs=false, include_snapshot=false) -> "JobContext")]
     fn get_job_context(
         &self,
-        py: Python<'_>,
-        job: JobArg,
+        job: Py<PyAny>,
         include_logs: bool,
         include_snapshot: bool,
     ) -> PyResult<JobContext> {
-        let job_id = job.0;
-        let mut req = Request::new(commanderpb::GetJobContextRequest {
-            job_ids: vec![job_id.clone()],
-            include_logs,
-            include_snapshot,
-            ..Default::default()
-        });
-        req.set_timeout(self.client_timeout);
-
-        let response = detach(py, self.grpc.clone().get_job_context(req))
-            .map_err(|e| BauplanError::new_err(e.to_string()))?;
-
-        let inner = response.into_inner();
-        if !inner.errors.is_empty() {
-            let err = &inner.errors[0];
-            return Err(BauplanError::new_err(format!(
-                "job context error for {}: {}",
-                err.job_id, err.error_msg
-            )));
-        }
-
-        let Some(m) = inner.job_contexts.into_iter().next() else {
-            return Err(BauplanError::new_err(format!(
-                "job context not found: {}",
-                job_id
-            )));
-        };
-
-        JobContext::try_from(m)
+        Err(PyNotImplementedError::new_err(
+            "get_job_context is not implemented yet",
+        ))
     }
 
     /// EXPERIMENTAL: Get context for multiple jobs.
@@ -634,40 +348,16 @@ impl Client {
     ///     include_snapshot: bool: Whether to include the code snapshot in the response.
     /// Returns:
     ///     A list of `bauplan.schema.JobContext` objects containing the job details, and optionally logs and snapshot.
-    #[pyo3(signature = (jobs, *, include_logs=false, include_snapshot=false) -> "list[JobContext]")]
+    #[pyo3(signature = (jobs: "str | list[str] | list[Job]", *, include_logs=false, include_snapshot=false) -> "list[JobContext]")]
     fn get_job_contexts(
         &self,
-        py: Python<'_>,
-        jobs: JobListArg,
+        jobs: Py<PyAny>,
         include_logs: bool,
         include_snapshot: bool,
     ) -> PyResult<Vec<JobContext>> {
-        let mut req = Request::new(commanderpb::GetJobContextRequest {
-            job_ids: jobs.0,
-            include_logs,
-            include_snapshot,
-            ..Default::default()
-        });
-        req.set_timeout(self.client_timeout);
-
-        let resp = detach(py, self.grpc.clone().get_job_context(req))
-            .map_err(|e| BauplanError::new_err(e.to_string()))?
-            .into_inner();
-
-        // Report errors but still return successful contexts.
-        for err in &resp.errors {
-            eprintln!(
-                "Warning: job context error for {}: {}",
-                err.job_id, err.error_msg
-            );
-        }
-
-        let ctxs = resp
-            .job_contexts
-            .into_iter()
-            .map(JobContext::try_from)
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(ctxs)
+        Err(PyNotImplementedError::new_err(
+            "get_job_contexts is not implemented yet",
+        ))
     }
 
     /// EXPERIMENTAL: Cancel a job by ID.
@@ -689,16 +379,9 @@ impl Client {
     /// Parameters:
     ///     job_id: A job ID
     #[pyo3(signature = (job_id, /) -> "None")]
-    fn cancel_job(&self, py: Python<'_>, job_id: &str) -> PyResult<()> {
-        let req = commanderpb::CancelJobRequest {
-            job_id: Some(commanderpb::JobId {
-                id: job_id.to_owned(),
-                ..Default::default()
-            }),
-        };
-        detach(py, self.grpc.clone().cancel(req))
-            .map_err(|e| BauplanError::new_err(e.to_string()))?;
-
-        Ok(())
+    fn cancel_job(&self, job_id: &str) -> PyResult<()> {
+        Err(PyNotImplementedError::new_err(
+            "cancel_job is not implemented yet",
+        ))
     }
 }
