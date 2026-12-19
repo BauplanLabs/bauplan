@@ -1,6 +1,6 @@
 use anstyle::{AnsiColor, Style};
-use anyhow::Context as _;
-use bauplan::ApiResponse as _;
+use bauplan_api::branch::{BranchApiClient, CreateBranchBody};
+use bauplan_api::caller_identity::CallerIdentity;
 use bstr::{BStr, BString, ByteSlice as _};
 use predicates::reflection::{Case, Product};
 use similar::{ChangeTag, TextDiff};
@@ -30,57 +30,75 @@ pub fn bauplan() -> assert_cmd::Command {
 }
 
 pub fn username() -> &'static str {
-    unimplemented!("caller identity is not implemented yet")
+    use std::sync::OnceLock;
+
+    static USERNAME: OnceLock<String> = OnceLock::new();
+    USERNAME.get_or_init(|| {
+        let output = bauplan()
+            .args(["-O", "json", "caller-identity"])
+            .assert()
+            .success();
+        let identity: CallerIdentity = serde_json::from_slice(&output.get_output().stdout)
+            .expect("Failed to parse caller identity");
+        assert!(!identity.username.trim().is_empty());
+        identity.username
+    })
+}
+
+pub fn test_branch_name(suffix: &str) -> String {
+    format!("{}.{suffix}.{}", username(), uuid::Uuid::new_v4().simple())
 }
 
 pub fn test_branch(suffix: &str) -> TestBranch {
     let profile = bauplan::Profile::from_default_env()
         .expect("Failed to load test profile. Did you forget to set BAUPLAN_PROFILE?");
-    let timestamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    let name = format!("{}.{suffix}.{timestamp}", username());
+    let client = branch_client(&profile);
+    let name = test_branch_name(suffix);
 
-    // Clean up any leftover branch from a previous run.
-    let _ = roundtrip(&profile, bauplan::branch::DeleteBranch { name: &name });
+    let body = CreateBranchBody {
+        name: name.clone(),
+        from_ref: "main".to_owned(),
+        ttl_seconds: None,
+    };
+    client
+        .create_branch(profile.catalog.clone(), body)
+        .expect("Failed to create test branch");
 
-    roundtrip(
-        &profile,
-        bauplan::branch::CreateBranch {
-            name: &name,
-            from_ref: "main",
-        },
-    )
-    .expect("Failed to create test branch");
+    TestBranch {
+        name,
+        catalog: profile.catalog,
+        client,
+    }
+}
 
-    TestBranch { name, profile }
+fn branch_client(profile: &bauplan::Profile) -> BranchApiClient {
+    let authorization = profile.authorization().expect("Invalid test credentials");
+    let middleware = move |mut req: http::Request<ureq::SendBody<'_>>,
+                           next: ureq::middleware::MiddlewareNext<'_>| {
+        req.headers_mut()
+            .insert(http::header::AUTHORIZATION, authorization.clone());
+        next.handle(req)
+    };
+    let agent = ureq::Agent::new_with_config(
+        ureq::config::Config::builder()
+            .http_status_as_error(false)
+            .middleware(middleware)
+            .build(),
+    );
+    BranchApiClient::with_transport(profile.api_endpoint.to_string(), agent)
 }
 
 /// A temporary branch that is deleted when dropped.
 pub struct TestBranch {
     pub name: String,
-    profile: bauplan::Profile,
-}
-
-fn roundtrip<T: bauplan::ApiRequest>(
-    profile: &bauplan::Profile,
-    req: T,
-) -> Result<T::Response, anyhow::Error> {
-    let req = req
-        .into_request(profile)
-        .context("Failed to create request")?;
-    let resp = ureq::run(req).context("HTTP error")?;
-    let resp = T::Response::from_response(resp.map(ureq::Body::into_reader))?;
-    Ok(resp)
+    catalog: String,
+    client: BranchApiClient,
 }
 
 impl Drop for TestBranch {
     fn drop(&mut self) {
-        if let Err(e) = roundtrip(
-            &self.profile,
-            bauplan::branch::DeleteBranch { name: &self.name },
-        ) {
+        let path = (self.catalog.clone(), self.name.clone());
+        if let Err(e) = self.client.delete_branch(path, None) {
             eprintln!("Warning: failed to delete test branch {}: {e}", self.name);
         }
     }

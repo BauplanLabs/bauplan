@@ -63,14 +63,20 @@ _check-parse = []
 anstream = "0.6"
 anstyle = "1"
 anyhow.workspace = true
-base64 = "0.22"
+bauplan-api = { path = "bauplan-api", features = ["client-ureq", "arrow"] }
+bauplan-longbow = { path = "bauplan-longbow" }
+arrow = { version = "60", features = ["chrono-tz"] }
+arrow-array = "60"
+arrow-schema = "60"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
+ctrlc = "3"
+futures.workspace = true
 http = "1"
 humantime = "2"
 indicatif = "0.18"
 log = { version = "0.4", optional = true }
-nondestructive = { version = "0.0.28", features = ["serde", "yaml"] }
+nondestructive = { version = "0.2.2", default-features = false, features = ["serde", "yaml"] }
 opentelemetry = { version = "0.28", default-features = false, features = ["trace"] }
 percent-encoding = "2"
 pyo3 = { version = "0.30", optional = true, features = ["experimental-inspect", "multiple-pymethods"] }
@@ -79,7 +85,6 @@ pyo3-log = { version = "0.13.5", optional = true }
 rand = "0.8"
 regex = "1"
 resolve-path = "0.1"
-rsa = { version = "0.9", features = ["pem", "sha2"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_path_to_error = "0.1"
@@ -87,8 +92,10 @@ serde_qs = "0.15"
 serde_yaml = "0.9"
 tera = { version = "1", default-features = false }
 tabwriter = "1"
+tempfile = "3"
 textwrap = "0.16"
 thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "time"] }
 toml = { version = "0.8", features = ["preserve_order"] }
 tracing = { workspace = true, features = ["log"] }
 tracing-subscriber = { version = "0.3", features = ["chrono", "env-filter"] }
@@ -109,10 +116,9 @@ bstr = "1"
 escargot = "0.5"
 http-body-util = "0.1"
 predicates = "3"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.13", default-features = false }
 shlex = "1"
 similar = { version = "2", features = ["bytes"] }
-tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tree-sitter = "0.26"
 tree-sitter-md = "0.5"

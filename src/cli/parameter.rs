@@ -1,13 +1,16 @@
 use std::{
-    io::Write,
+    collections::BTreeMap,
+    io::{Write, stdout},
     path::{Path, PathBuf},
 };
 
-use crate::cli::{color::*, yaml};
 use anyhow::{Context as _, anyhow, bail};
 use bauplan::project::{ParameterDefault, ParameterType, ParameterValue, ProjectFile};
+use bauplan_api::job as api;
 use resolve_path::PathResolveExt as _;
 use tabwriter::TabWriter;
+
+use crate::cli::{KeyValue, Output, color::*, yaml};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum ParameterTypeArg {
@@ -15,7 +18,6 @@ pub(crate) enum ParameterTypeArg {
     Float,
     Bool,
     Str,
-    Secret,
 }
 
 impl From<ParameterTypeArg> for bauplan::project::ParameterType {
@@ -25,7 +27,6 @@ impl From<ParameterTypeArg> for bauplan::project::ParameterType {
             ParameterTypeArg::Float => Self::Float,
             ParameterTypeArg::Bool => Self::Bool,
             ParameterTypeArg::Str => Self::Str,
-            ParameterTypeArg::Secret => Self::Secret,
         }
     }
 }
@@ -59,7 +60,7 @@ pub(crate) enum ParameterCommand {
 pub(crate) struct ParameterLsArgs {
     /// Path to the root Bauplan project directory.
     #[arg(short, long, default_value = ".")]
-    pub project_dir: Option<PathBuf>,
+    pub project_dir: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]
@@ -75,7 +76,7 @@ pub(crate) struct ParameterRmArgs {
     pub name: String,
     /// Path to the root Bauplan project directory.
     #[arg(short, long, default_value = ".")]
-    pub project_dir: Option<PathBuf>,
+    pub project_dir: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]
@@ -88,9 +89,6 @@ pub(crate) struct ParameterRmArgs {
 
   # Set boolean parameter
   bauplan parameter set debug true --type bool
-
-  # Set secret parameter
-  bauplan parameter set api_key mysecretkey --type secret --required
 
   # Set parameter from file
   bauplan parameter set config --type str --file config.json
@@ -120,51 +118,55 @@ pub(crate) struct ParameterSetArgs {
     pub file: Option<PathBuf>,
     /// Path to the root Bauplan project directory.
     #[arg(short, long, default_value = ".")]
-    pub project_dir: Option<PathBuf>,
+    pub project_dir: PathBuf,
 }
 
-pub(crate) fn handle(args: ParameterArgs) -> anyhow::Result<()> {
-    match args.command {
+pub(crate) fn handle(args: ParameterArgs, output: Output) -> anyhow::Result<()> {
+    let project = match args.command {
         ParameterCommand::Ls(args) => list_parameters(args),
         ParameterCommand::Rm(args) => remove_parameter(args),
         ParameterCommand::Set(args) => set_parameter(args),
-    }
+    }?;
+
+    print_parameters(&project, output)
 }
 
-fn list_parameters(args: ParameterLsArgs) -> anyhow::Result<()> {
-    let project_dir = resolve_project_dir(args.project_dir.as_deref())?;
-    let project = ProjectFile::from_dir(&project_dir)?;
-
-    // Validate all the parameters as we print them.
+fn list_parameters(args: ParameterLsArgs) -> anyhow::Result<ProjectFile> {
+    let project = load_project(&args.project_dir)?;
     for (name, param) in &project.parameters {
-        if param.default.is_some() {
-            param
-                .eval_default()
-                .context(format!("parameter {name:?}"))?;
+        param
+            .eval_default()
+            .with_context(|| format!("parameter {name:?}"))?;
+    }
+    check_finite_defaults(&project)?;
+    Ok(project)
+}
+
+fn check_finite_defaults(project: &ProjectFile) -> anyhow::Result<()> {
+    for (name, param) in &project.parameters {
+        if let Some(f) = param.default.as_ref().and_then(serde_yaml::Value::as_f64)
+            && !f.is_finite()
+        {
+            bail!("non-finite value for parameter {name:?}");
         }
     }
-
-    print_parameters(&project)
+    Ok(())
 }
 
-fn remove_parameter(args: ParameterRmArgs) -> anyhow::Result<()> {
+fn remove_parameter(args: ParameterRmArgs) -> anyhow::Result<ProjectFile> {
     validate_parameter_name(&args.name)?;
 
-    let project_dir = resolve_project_dir(args.project_dir.as_deref())?;
-    let mut project = ProjectFile::from_dir(&project_dir)?;
+    let mut project = load_project(&args.project_dir)?;
 
-    if !project.parameters.contains_key(&args.name) {
-        anyhow::bail!("parameter not found: {:?}", args.name);
+    if project.parameters.remove(&args.name).is_none() {
+        bail!("parameter not found: {:?}", args.name);
     }
 
-    yaml::edit(&project.path, |doc| write_parameter(doc, &args.name, None))
-        .context("unable to update parameter in project file")?;
-
-    project.parameters.remove(&args.name);
-    print_parameters(&project)
+    save_parameter(&project, &args.name)?;
+    Ok(project)
 }
 
-fn set_parameter(args: ParameterSetArgs) -> anyhow::Result<()> {
+fn set_parameter(args: ParameterSetArgs) -> anyhow::Result<ProjectFile> {
     validate_parameter_name(&args.name)?;
 
     if args.default_value.is_some() && args.file.is_some() {
@@ -177,31 +179,28 @@ fn set_parameter(args: ParameterSetArgs) -> anyhow::Result<()> {
         args.default_value
     };
 
-    let project_dir = resolve_project_dir(args.project_dir.as_deref())?;
-    let mut project = ProjectFile::from_dir(&project_dir)?;
+    let mut project = load_project(&args.project_dir)?;
 
-    let param_type = args.r#type.map(bauplan::project::ParameterType::from);
     let param = project
         .parameters
         .entry(args.name.clone())
         .or_insert(ParameterDefault {
-            param_type: param_type.unwrap_or_default(),
+            param_type: ParameterType::default(),
             required: false,
             default: None,
             description: None,
-            key: None,
         });
 
-    if param.default.is_some() && param_type.is_some() && default_value.is_none() {
-        bail!("cannot change the type of a parameter without also changing the default value");
+    if let Some(t) = args.r#type.map(ParameterType::from) {
+        if t != param.param_type && param.default.is_some() && default_value.is_none() {
+            bail!("cannot change the type of a parameter without also changing the default value");
+        }
+
+        param.param_type = t;
     }
 
     if let Some(v) = default_value {
-        if let Some(t) = param_type {
-            param.param_type = t;
-        }
-
-        let value = parse_parameter(param.param_type, &v)?;
+        let value = parse_value(param.param_type, v)?;
         param.update_default(value)?;
     }
 
@@ -220,12 +219,16 @@ fn set_parameter(args: ParameterSetArgs) -> anyhow::Result<()> {
         param.required = false;
     }
 
-    yaml::edit(&project.path, |doc| {
-        write_parameter(doc, &args.name, Some(&*param))
-    })
-    .context("unable to update parameter in project file")?;
+    save_parameter(&project, &args.name)?;
+    Ok(project)
+}
 
-    print_parameters(&project)
+fn save_parameter(project: &ProjectFile, name: &str) -> anyhow::Result<()> {
+    check_finite_defaults(project)?;
+    yaml::edit(&project.path, |doc| {
+        write_parameter(doc, name, project.parameters.get(name))
+    })
+    .context("unable to update parameter in project file")
 }
 
 fn write_parameter(
@@ -238,10 +241,15 @@ fn write_parameter(
         required,
         default,
         description,
-        key,
     }) = param
     else {
-        yaml::mapping_at_path(doc, &["parameters"])?.remove(name);
+        let mut parameters = yaml::mapping_at_path(doc, &["parameters"])?;
+        parameters.remove(name);
+
+        // As in `init`, we omit the `parameters` section when it's empty.
+        if parameters.as_ref().is_empty() {
+            doc.as_mut().make_mapping().remove("parameters");
+        }
         return Ok(());
     };
 
@@ -263,12 +271,6 @@ fn write_parameter(
         v => bail!("invalid type for parameter default: {v:?}"),
     }
 
-    if let Some(k) = &key {
-        yaml::upsert_str(&mut entry, "key", k)
-    } else {
-        entry.remove("key");
-    }
-
     if let Some(d) = &description {
         yaml::upsert_str(&mut entry, "description", d)
     } else {
@@ -284,12 +286,30 @@ fn write_parameter(
     Ok(())
 }
 
-fn resolve_project_dir(arg: Option<&Path>) -> std::io::Result<PathBuf> {
-    if let Some(p) = arg {
-        Ok(p.try_resolve()?.into_owned())
-    } else {
-        std::env::current_dir()
+pub(super) fn load_project(dir: &Path) -> anyhow::Result<ProjectFile> {
+    Ok(ProjectFile::from_dir(dir.try_resolve()?)?)
+}
+
+pub(super) fn resolve_parameters(
+    project: &ProjectFile,
+    args: Vec<KeyValue>,
+) -> anyhow::Result<BTreeMap<String, api::ParameterValue>> {
+    let mut parameters = BTreeMap::new();
+    for KeyValue(name, value) in args {
+        let Some(param) = project.parameters.get(&name) else {
+            bail!("unknown parameter: {name:?}");
+        };
+        let value = parse_value(param.param_type, value)
+            .with_context(|| format!("invalid parameter {name:?}"))?;
+        let value = match value {
+            ParameterValue::Str(s) => api::ParameterValue::String(s),
+            ParameterValue::Int(i) => api::ParameterValue::Int(i),
+            ParameterValue::Float(f) => api::ParameterValue::Float(f),
+            ParameterValue::Bool(b) => api::ParameterValue::Bool(b),
+        };
+        parameters.insert(name, value);
     }
+    Ok(parameters)
 }
 
 fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
@@ -304,22 +324,16 @@ fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn parse_parameter(param_type: ParameterType, value: &str) -> anyhow::Result<ParameterValue> {
-    let ctx = || format!("invalid value {value:?} for {param_type}");
-    let parsed = match param_type {
-        ParameterType::Int => value.parse().map(ParameterValue::Int).with_context(ctx)?,
-        ParameterType::Float => value.parse().map(ParameterValue::Float).with_context(ctx)?,
-        ParameterType::Bool => parse_bool(value)
-            .map(ParameterValue::Bool)
-            .with_context(ctx)?,
-        ParameterType::Str => ParameterValue::Str(value.to_string()),
-        ParameterType::Vault => ParameterValue::Vault(value.to_string()),
-        ParameterType::Secret => {
-            bail!("setting a secret parameter is not implemented yet")
-        }
+fn parse_value(param_type: ParameterType, v: String) -> anyhow::Result<ParameterValue> {
+    let ctx = || format!("invalid value {v:?} for {}", param_type);
+    let value = match param_type {
+        ParameterType::Int => v.parse().map(ParameterValue::Int).with_context(ctx)?,
+        ParameterType::Float => v.parse().map(ParameterValue::Float).with_context(ctx)?,
+        ParameterType::Bool => parse_bool(&v).map(ParameterValue::Bool).with_context(ctx)?,
+        ParameterType::Str => ParameterValue::Str(v),
     };
 
-    Ok(parsed)
+    Ok(value)
 }
 
 fn parse_bool(s: &str) -> anyhow::Result<bool> {
@@ -330,7 +344,14 @@ fn parse_bool(s: &str) -> anyhow::Result<bool> {
     }
 }
 
-fn print_parameters(project: &ProjectFile) -> anyhow::Result<()> {
+fn print_parameters(project: &ProjectFile, output: Output) -> anyhow::Result<()> {
+    if output == Output::Json {
+        let mut out = stdout().lock();
+        serde_json::to_writer(&mut out, &project.parameters)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+
     let mut tw = TabWriter::new(anstream::stdout().lock()).ansi(true);
     writeln!(&mut tw, "NAME\tTYPE\tREQUIRED\tDEFAULT\tDESCRIPTION")?;
 

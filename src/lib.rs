@@ -90,7 +90,11 @@ mod api;
 mod config;
 mod refs;
 
+pub mod diagnostic;
+pub mod job;
 pub mod project;
+pub mod query;
+pub mod run;
 
 pub use api::*;
 pub use config::Profile;

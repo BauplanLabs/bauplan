@@ -165,6 +165,25 @@ pub enum Error {
     UnexpectedStatus(http::StatusCode),
 }
 
+impl Error {
+    /// Whether the connection timed out.
+    pub fn is_timeout(&self) -> bool {
+        use h3::error::{ConnectionError, StreamError};
+        use iroh::endpoint::ConnectionError as QuicError;
+        use std::error::Error as _;
+
+        // HTTP/3 exposes the timeout directly. With iroh we need to
+        // look for the underlying QUIC error.
+        match self {
+            Self::H3(err) | Self::H3Stream(StreamError::ConnectionError { 0: err, .. }) => {
+                matches!(err, ConnectionError::Timeout { .. })
+            }
+            _ => std::iter::successors(self.source(), |&err| err.source())
+                .any(|err| matches!(err.downcast_ref::<QuicError>(), Some(QuicError::TimedOut))),
+        }
+    }
+}
+
 #[cfg(feature = "server")]
 mod server;
 
