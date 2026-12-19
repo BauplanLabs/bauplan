@@ -1,7 +1,6 @@
 mod cli;
 
 use clap::Parser;
-use tracing_indicatif::IndicatifWriter;
 use tracing_subscriber::{EnvFilter, fmt};
 
 fn main() -> anyhow::Result<()> {
@@ -12,16 +11,11 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    // Tracks global progress bar state. This is necessary so that indicatif
-    // progress bars and tracing log lines play nicely with each other.
-    let mp = indicatif::MultiProgress::new();
-
-    init_logging(args.global.verbose, mp.clone())?;
-
-    cli::run(args, mp)
+    init_logging(args.global.verbose)?;
+    cli::run(args)
 }
 
-fn init_logging(verbose: bool, mp: indicatif::MultiProgress) -> anyhow::Result<()> {
+fn init_logging(verbose: bool) -> anyhow::Result<()> {
     let level = if verbose { "debug" } else { "info" };
     let filter = EnvFilter::builder()
         .with_default_directive(format!("bauplan={level}").parse()?)
@@ -33,9 +27,8 @@ fn init_logging(verbose: bool, mp: indicatif::MultiProgress) -> anyhow::Result<(
         .with_level(true)
         .with_timer(timer);
 
-    let writer: IndicatifWriter<tracing_indicatif::writer::Stderr> = IndicatifWriter::new(mp);
     tracing_subscriber::fmt()
-        .with_writer(writer)
+        .with_writer(std::io::stderr)
         .event_format(format)
         .with_env_filter(filter)
         .init();

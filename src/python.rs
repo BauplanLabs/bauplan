@@ -1,12 +1,8 @@
 //! Python bindings for the Bauplan client.
 
-use std::{
-    sync::{Arc, OnceLock},
-    time,
-};
+use std::time;
 
-use pyo3::{exceptions::PyValueError, marker::Ungil, prelude::*};
-use tokio::runtime::Runtime;
+use pyo3::{exceptions::PyValueError, prelude::*};
 
 mod branch;
 mod commit;
@@ -23,14 +19,7 @@ mod state;
 mod table;
 mod tag;
 
-use crate::{
-    ApiError, ApiErrorKind, ApiRequest, ApiResponse, Profile, grpc,
-    python::exceptions::{BauplanError, BauplanJobError},
-};
-
-pub(crate) fn job_err(e: impl std::fmt::Display) -> PyErr {
-    BauplanJobError::new_err(e.to_string())
-}
+use crate::{ApiError, ApiErrorKind, ApiRequest, ApiResponse, Profile};
 
 #[derive(Debug, thiserror::Error)]
 enum ClientError {
@@ -164,14 +153,6 @@ impl ClientError {
 pub(crate) struct Client {
     pub(crate) profile: Profile,
     pub(crate) agent: ureq::Agent,
-    pub(crate) grpc: grpc::Client,
-    pub(crate) client_timeout: time::Duration,
-    /// NB: we don't ever call `endpoint.close()`, because there's no good time
-    /// to do that. It's probably fine; in normal use all connections will have
-    /// finished out long before we drop the client. If any are still open when
-    /// we drop, then the server will have to wait for the idle timeout, but
-    /// that's not that tragic.
-    pub(crate) longbow_endpoint: Arc<tokio::sync::OnceCell<bauplan_longbow::iroh::Endpoint>>,
 }
 
 #[pymethods]
@@ -225,20 +206,7 @@ impl Client {
             .timeout_global(Some(client_timeout));
         let agent = ureq::Agent::new_with_config(cfg.build());
 
-        let grpc = {
-            let rt = rt();
-            let _guard = rt.enter();
-            grpc::Client::new_lazy(&profile, client_timeout)
-                .map_err(|e| BauplanError::new_err(e.to_string()))?
-        };
-
-        Ok(Self {
-            profile,
-            agent,
-            grpc,
-            client_timeout,
-            longbow_endpoint: Arc::new(tokio::sync::OnceCell::new()),
-        })
+        Ok(Self { profile, agent })
     }
 }
 
@@ -257,15 +225,6 @@ where
         let resp = agent.run(req)?.map(ureq::Body::into_reader);
         Ok(<T::Response as ApiResponse>::from_response(resp)?)
     })
-}
-
-fn optional_on_off<'a>(name: &'static str, v: Option<&'a str>) -> PyResult<Option<&'a str>> {
-    match v {
-        None | Some("on") | Some("off") => Ok(v),
-        Some(_) => Err(PyValueError::new_err(format!(
-            "{name} must be 'on' or 'off'"
-        ))),
-    }
 }
 
 #[pymodule]
@@ -317,26 +276,4 @@ mod _internal {
 
         Ok(())
     }
-}
-
-/// Releases the GIL and does some async work.
-pub(crate) fn detach<T: Ungil>(py: Python<'_>, f: impl Future<Output = T> + Send) -> T {
-    py.detach(|| rt().block_on(f))
-}
-
-pub(crate) fn rt() -> &'static Runtime {
-    static TOKIO_RT: OnceLock<Runtime> = OnceLock::new();
-    static PID: OnceLock<u32> = OnceLock::new();
-    let pid = std::process::id();
-    let runtime_pid = *PID.get_or_init(|| pid);
-    if pid != runtime_pid {
-        panic!(
-            "Forked process detected - current PID is {pid} but the tokio runtime was created by {runtime_pid}. The tokio \
-            runtime does not support forked processes https://github.com/tokio-rs/tokio/issues/4301. If you are \
-            seeing this message while using Python multithreading make sure to use the `spawn` or `forkserver` \
-            mode.",
-        );
-    }
-
-    TOKIO_RT.get_or_init(|| Runtime::new().expect("Failed to create a tokio runtime."))
 }

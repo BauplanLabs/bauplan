@@ -686,12 +686,6 @@ pub(crate) struct TableCreatePlanStatusError {
     state: TableCreatePlanState,
 }
 
-impl TableCreatePlanStatusError {
-    pub(crate) fn new_err(message: String, state: TableCreatePlanState) -> PyErr {
-        PyErr::new::<Self, _>((message, state))
-    }
-}
-
 #[pymethods]
 impl TableCreatePlanStatusError {
     #[new]
@@ -709,12 +703,6 @@ pub(crate) struct TableCreatePlanApplyStatusError {
     message: String,
     #[pyo3(get)]
     state: TableCreatePlanApplyState,
-}
-
-impl TableCreatePlanApplyStatusError {
-    pub(crate) fn new_err(message: String, state: TableCreatePlanApplyState) -> PyErr {
-        PyErr::new::<Self, _>((message, state))
-    }
 }
 
 #[pymethods]

@@ -1,215 +1,13 @@
 //! Query operations.
 
-mod iter;
+use std::{collections::HashMap, path::PathBuf};
 
-use std::{collections::HashMap, fs::File, path::PathBuf, sync::Arc};
+use pyo3::{exceptions::PyNotImplementedError, prelude::*};
 
-use arrow::{
-    array::{RecordBatch, RecordBatchWriter},
-    datatypes::Schema,
-};
-use commanderpb::runner_event::Event as RunnerEvent;
-use futures::{Stream, TryStreamExt};
-use polyglot_sql::{Expression, Parser, builder, expressions::TableRef};
-use pyo3::{IntoPyObjectExt, exceptions::PyValueError, prelude::*};
-use tracing::{debug, error, info};
-
-use bauplan_longbow::{BauplanPreset, iroh};
-
-use crate::{
-    grpc::{self, generated as commanderpb},
-    python::{
-        detach,
-        exceptions::{BauplanError, BauplanQueryError},
-        namespace::NamespaceArg,
-        optional_on_off,
-        refs::RefArg,
-    },
-};
-
-pub(crate) use iter::BatchStreamRowIterator;
-
-use super::Client;
-
-fn query_err(e: impl std::fmt::Display) -> PyErr {
-    BauplanQueryError::new_err(e.to_string())
-}
-
-impl Client {
-    /// Submits a query and runs it to completion, canceling on timeout.
-    #[allow(clippy::too_many_arguments)]
-    async fn run_query(
-        &self,
-        query: &str,
-        r#ref: Option<RefArg>,
-        max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<&str>,
-        args: HashMap<String, String>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
-    ) -> PyResult<(Schema, impl Stream<Item = PyResult<RecordBatch>> + use<>)> {
-        let timeout = self.job_timeout(client_timeout, 600);
-        let common = self.job_request_common(priority, args, timeout)?;
-        let cache = optional_on_off("cache", cache)?;
-
-        let req = commanderpb::QueryRunRequest {
-            job_request_common: Some(common),
-            r#ref: r#ref.map(|r| r.0),
-            sql_query: query.to_owned(),
-            cache: cache.unwrap_or_default().to_owned(),
-            namespace: namespace.map(str::to_owned),
-        };
-
-        let resp = self
-            .grpc
-            .clone()
-            .query_run(req)
-            .await
-            .map_err(query_err)?
-            .into_inner();
-
-        let Some(commanderpb::JobResponseCommon { job_id, .. }) = resp.job_response_common else {
-            return Err(query_err("response missing job ID"));
-        };
-
-        info!(job_id, "successfully planned query");
-
-        let mut req = tonic::Request::new(commanderpb::SubscribeLogsRequest {
-            job_id: job_id.clone(),
-        });
-        req.set_timeout(timeout);
-
-        let mut client = self.grpc.clone();
-        let stream = client.monitor_job(req, self.longbow_endpoint.clone());
-        futures::pin_mut!(stream);
-
-        loop {
-            let event = match stream.try_next().await {
-                Ok(Some(ev)) => ev,
-                Ok(None) => break,
-                Err(e)
-                    if e.code() == tonic::Code::Cancelled
-                        || e.code() == tonic::Code::DeadlineExceeded =>
-                {
-                    error!(job_id, "query timed out, cancelling execution");
-                    self.cancel_query(&job_id).await?;
-                    return Err(query_err("query execution timed out"));
-                }
-                Err(e) => return Err(query_err(e)),
-            };
-
-            if let RunnerEvent::JobCompletion(completion) = event {
-                grpc::interpret_outcome(completion.outcome).map_err(query_err)?;
-                break;
-            }
-        }
-
-        let Some(artifact) = resp.result_artifact else {
-            return Err(BauplanError::new_err(
-                "query completed, but no results available",
-            ));
-        };
-
-        let public_key = iroh::PublicKey::try_from(artifact.server_public_key.as_slice())
-            .map_err(|_| query_err("invalid longbow public key"))?;
-        let preset = BauplanPreset::default();
-        let addr = iroh::EndpointAddr::new(public_key);
-        let addr = preset.add_relay_urls(addr);
-
-        let endpoint = self
-            .longbow_endpoint
-            .get_or_try_init(|| async {
-                iroh::Endpoint::bind(BauplanPreset::default())
-                    .await
-                    .map_err(|_| query_err("failed to bind longbow endpoint"))
-            })
-            .await?;
-
-        let (schema, batches) = tokio::time::timeout(timeout, async {
-            bauplan_longbow::fetch_query_results(
-                endpoint,
-                addr,
-                &artifact.artifact_id,
-                &artifact.auth_token,
-                max_rows,
-            )
-            .await
-            .map_err(query_err)
-        })
-        .await
-        .map_err(|_| query_err("timed out fetching query results"))??;
-
-        let schema: Schema = schema.as_ref().clone();
-        Ok((schema, batches.map_err(query_err)))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn query_to_file<T: RecordBatchWriter>(
-        &self,
-        query: &str,
-        r#ref: Option<RefArg>,
-        max_rows: Option<u64>,
-        cache: Option<&str>,
-        namespace: Option<&str>,
-        args: HashMap<String, String>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
-        open: impl FnOnce(Arc<Schema>) -> arrow::error::Result<T>,
-    ) -> PyResult<()> {
-        let (schema, batches) = self
-            .run_query(
-                query,
-                r#ref,
-                max_rows,
-                cache,
-                namespace,
-                args,
-                priority,
-                client_timeout,
-            )
-            .await?;
-
-        futures::pin_mut!(batches);
-        let mut writer = open(Arc::new(schema)).map_err(query_err)?;
-
-        loop {
-            let Some(batch) = batches.try_next().await? else {
-                break;
-            };
-
-            writer.write(&batch).map_err(query_err)?;
-        }
-
-        writer.close().map_err(query_err)?;
-        Ok(())
-    }
-
-    async fn cancel_query(&self, job_id: &str) -> PyResult<()> {
-        let req = commanderpb::CancelJobRequest {
-            job_id: Some(commanderpb::JobId {
-                id: job_id.to_owned(),
-                ..Default::default()
-            }),
-        };
-
-        match self.grpc.clone().cancel(req).await {
-            Ok(()) => Ok(()),
-            Err(grpc::CancelJobError::Transport(s))
-                if s.code() == tonic::Code::FailedPrecondition =>
-            {
-                debug!(job_id, "query already finished");
-                Ok(())
-            }
-            Err(err) => {
-                error!(?err, "failed to cancel timed out query");
-                Err(query_err(err))
-            }
-        }
-    }
-}
+use super::{Client, namespace::NamespaceArg, refs::RefArg};
 
 #[pymethods]
+#[expect(unused_variables)]
 impl Client {
     /// Execute a SQL query and return the results as a pyarrow.Table.
     /// Note that this function uses Arrow also internally, resulting
@@ -258,7 +56,6 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn query(
         &self,
-        py: Python<'_>,
         query: &str,
         r#ref: Option<RefArg>,
         max_rows: Option<u64>,
@@ -267,27 +64,10 @@ impl Client {
         args: Option<HashMap<String, String>>,
         priority: Option<u32>,
         client_timeout: Option<u64>,
-    ) -> Result<Py<PyAny>, PyErr> {
-        let namespace = namespace.map(|a| a.0);
-        let table = detach(py, async {
-            let (schema, stream) = self
-                .run_query(
-                    query,
-                    r#ref,
-                    max_rows,
-                    cache,
-                    namespace.as_deref(),
-                    args.unwrap_or_default(),
-                    priority,
-                    client_timeout,
-                )
-                .await?;
-
-            let batches: Vec<RecordBatch> = stream.try_collect().await?;
-            pyo3_arrow::PyTable::try_new(batches, Arc::new(schema))
-        })?;
-
-        Ok(table.into_pyarrow(py)?.unbind())
+    ) -> PyResult<Py<PyAny>> {
+        Err(PyNotImplementedError::new_err(
+            "query is not implemented yet",
+        ))
     }
 
     /// Execute a SQL query and return the results as a generator, where each row is
@@ -333,7 +113,6 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn query_to_generator(
         &self,
-        py: Python<'_>,
         query: &str,
         r#ref: Option<RefArg>,
         max_rows: Option<u64>,
@@ -343,22 +122,9 @@ impl Client {
         priority: Option<u32>,
         client_timeout: Option<u64>,
     ) -> PyResult<Py<PyAny>> {
-        let namespace = namespace.map(|a| a.0);
-        let (_schema, batches) = detach(
-            py,
-            self.run_query(
-                query,
-                r#ref,
-                max_rows,
-                cache,
-                namespace.as_deref(),
-                args.unwrap_or_default(),
-                priority,
-                client_timeout,
-            ),
-        )?;
-
-        BatchStreamRowIterator::new(Box::pin(batches)).into_py_any(py)
+        Err(PyNotImplementedError::new_err(
+            "query_to_generator is not implemented yet",
+        ))
     }
 
     /// Export the results of a SQL query to a file in Parquet format.
@@ -401,7 +167,6 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn query_to_parquet_file(
         &self,
-        py: Python<'_>,
         path: PathBuf,
         query: &str,
         r#ref: Option<RefArg>,
@@ -412,28 +177,9 @@ impl Client {
         priority: Option<u32>,
         client_timeout: Option<u64>,
     ) -> PyResult<PathBuf> {
-        use parquet::arrow::ArrowWriter;
-
-        let namespace = namespace.map(|a| a.0);
-        detach(
-            py,
-            self.query_to_file(
-                query,
-                r#ref,
-                max_rows,
-                cache,
-                namespace.as_deref(),
-                args.unwrap_or_default(),
-                priority,
-                client_timeout,
-                |schema| {
-                    let file = File::create(&path)?;
-                    Ok(ArrowWriter::try_new(file, schema, None)?)
-                },
-            ),
-        )?;
-
-        Ok(path)
+        Err(PyNotImplementedError::new_err(
+            "query_to_parquet_file is not implemented yet",
+        ))
     }
 
     /// Export the results of a SQL query to a file in CSV format.
@@ -476,7 +222,6 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn query_to_csv_file(
         &self,
-        py: Python<'_>,
         path: PathBuf,
         query: &str,
         r#ref: Option<RefArg>,
@@ -487,28 +232,9 @@ impl Client {
         priority: Option<u32>,
         client_timeout: Option<u64>,
     ) -> PyResult<PathBuf> {
-        use arrow_csv::WriterBuilder;
-
-        let namespace = namespace.map(|a| a.0);
-        detach(
-            py,
-            self.query_to_file(
-                query,
-                r#ref,
-                max_rows,
-                cache,
-                namespace.as_deref(),
-                args.unwrap_or_default(),
-                priority,
-                client_timeout,
-                |_| {
-                    let file = File::create(&path)?;
-                    Ok(WriterBuilder::new().with_header(true).build(file))
-                },
-            ),
-        )?;
-
-        Ok(path)
+        Err(PyNotImplementedError::new_err(
+            "query_to_csv_file is not implemented yet",
+        ))
     }
 
     /// Export the results of a SQL query to a file in JSON format.
@@ -553,7 +279,6 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn query_to_json_file(
         &self,
-        py: Python<'_>,
         path: PathBuf,
         query: &str,
         file_format: &str,
@@ -565,52 +290,9 @@ impl Client {
         priority: Option<u32>,
         client_timeout: Option<u64>,
     ) -> PyResult<PathBuf> {
-        use arrow::json::{ArrayWriter, LineDelimitedWriter};
-
-        let namespace = namespace.map(|a| a.0);
-        let jsonl = match file_format {
-            "json" => false,
-            "jsonl" => true,
-            other => {
-                return Err(PyValueError::new_err(format!(
-                    "file_format must be 'json' or 'jsonl', got '{other}'"
-                )));
-            }
-        };
-
-        if jsonl {
-            detach(
-                py,
-                self.query_to_file(
-                    query,
-                    r#ref,
-                    max_rows,
-                    cache,
-                    namespace.as_deref(),
-                    args.unwrap_or_default(),
-                    priority,
-                    client_timeout,
-                    |_| Ok(LineDelimitedWriter::new(File::create(&path)?)),
-                ),
-            )?;
-        } else {
-            detach(
-                py,
-                self.query_to_file(
-                    query,
-                    r#ref,
-                    max_rows,
-                    cache,
-                    namespace.as_deref(),
-                    args.unwrap_or_default(),
-                    priority,
-                    client_timeout,
-                    |_| Ok(ArrayWriter::new(File::create(&path)?)),
-                ),
-            )?;
-        }
-
-        Ok(path)
+        Err(PyNotImplementedError::new_err(
+            "query_to_json_file is not implemented yet",
+        ))
     }
 
     /// Execute a table scan (with optional filters) and return the results as an arrow Table.
@@ -662,7 +344,6 @@ impl Client {
     #[allow(clippy::too_many_arguments)]
     fn scan(
         &self,
-        py: Python<'_>,
         table: &str,
         r#ref: Option<RefArg>,
         columns: Option<Vec<String>>,
@@ -674,69 +355,8 @@ impl Client {
         priority: Option<u32>,
         client_timeout: Option<u64>,
     ) -> PyResult<Py<PyAny>> {
-        let namespace = namespace.map(|a| a.0);
-        let table_expr = match namespace.as_deref() {
-            Some(ns) => TableRef::new_with_schema(table, ns),
-            None => TableRef::new(table),
-        };
-
-        let mut query = match columns.as_deref() {
-            Some([]) => return Err(PyValueError::new_err("Empty column list")),
-            Some(cols) => builder::select(cols.iter().map(String::as_str)),
-            _ => builder::select([builder::star()]),
-        };
-
-        query = query.from_expr(builder::Expr(Expression::Table(Box::new(table_expr))));
-
-        if let Some(f) = filters {
-            let Some(expr) = parse_expr(f) else {
-                return Err(PyValueError::new_err("Invalid SQL filter"));
-            };
-
-            query = query.where_(builder::Expr(expr))
-        }
-
-        if let Some(n) = limit {
-            query = query.limit(n);
-        }
-
-        let sql = query.to_sql();
-        debug!(sql, "built SQL query");
-
-        let table = detach(py, async {
-            let (schema, stream) = self
-                .run_query(
-                    &sql,
-                    r#ref,
-                    None,
-                    cache,
-                    namespace.as_deref(),
-                    args.unwrap_or_default(),
-                    priority,
-                    client_timeout,
-                )
-                .await?;
-
-            let batches: Vec<RecordBatch> = stream.try_collect().await?;
-            pyo3_arrow::PyTable::try_new(batches, Arc::new(schema))
-        })?;
-
-        Ok(table.into_pyarrow(py)?.unbind())
-    }
-}
-
-// Adapted from polyglot_sql::builder::parse_expr (which panics).
-fn parse_expr(sql: &str) -> Option<Expression> {
-    let wrapped = format!("SELECT {}", sql);
-    let ast = Parser::parse_sql(&wrapped).ok()?;
-
-    if ast.len() != 1 {
-        return None;
-    }
-
-    if let Expression::Select(s) = ast.into_iter().next()? {
-        Some(s.expressions.into_iter().next()?)
-    } else {
-        None
+        Err(PyNotImplementedError::new_err(
+            "scan is not implemented yet",
+        ))
     }
 }
