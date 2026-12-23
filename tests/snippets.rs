@@ -199,9 +199,13 @@ fn docstrings() -> anyhow::Result<()> {
 
     let mut snippets = Vec::new();
 
-    let entries = ["python/bauplan", "bauplan-sdk-types/src"]
-        .iter()
-        .flat_map(|p| WalkDir::new(p).into_iter().filter_entry(include_entry));
+    let entries = [
+        "python/bauplan",
+        "bauplan-sdk-types/src",
+        "bauplan-expectations/src",
+    ]
+    .iter()
+    .flat_map(|p| WalkDir::new(p).into_iter().filter_entry(include_entry));
     for entry in entries {
         let entry = entry?;
         let path = entry.path();

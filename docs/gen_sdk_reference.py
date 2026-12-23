@@ -44,6 +44,7 @@ SDK_PAGE_DESCRIPTIONS = {
     'bauplan.schema': 'Reference for bauplan.schema types: Branch, Ref, Commit, Tag, Namespace, Table, Job, and DAG classes returned by the Bauplan Python SDK over Iceberg catalogs.',
     'bauplan.standard_expectations': 'Reference for bauplan.standard_expectations: built-in data quality checks for null, uniqueness, accepted values, mean, and concatenation in Bauplan pipelines.',
     'bauplan_sdk_types': 'Reference for the Bauplan type contract API: Model, Parameter, TableSchema, TableField, the model, expectation and python decorators, and the column data types.',
+    'bauplan_expectations': 'Reference for bauplan_expectations: data quality checks for null, uniqueness, accepted values, mean, and concatenation in Bauplan expectations.',
     'bauplan.state': 'Reference for bauplan.state types: RunState, RunExecutionContext, and table-create and import state objects returned by Bauplan Python SDK run and import jobs.',
 }
 
@@ -435,11 +436,14 @@ def main() -> None:
     collection = griffe.ModulesCollection()
     griffe.load('bauplan_sdk_types', modules_collection=collection)
     bauplan = griffe.load('bauplan', modules_collection=collection, resolve_aliases=True)
+    expectations = griffe.load('bauplan_expectations', modules_collection=collection)
 
     assert isinstance(bauplan, griffe.Module)
+    assert isinstance(expectations, griffe.Module)
     linker = TypeLinker()
     linker.build_lookup(bauplan)
     module_names = process_module(output_dir, bauplan, linker)
+    module_names += process_module(output_dir, expectations, linker)
 
     print(f'Processed {len(module_names)} modules')
     with open(output_dir / '_sidebar.json', 'w') as f:

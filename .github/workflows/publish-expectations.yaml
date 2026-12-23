@@ -1,0 +1,41 @@
+name: Build and publish expectations
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. bauplan-expectations-v0.1.0)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read # Clone repo at release tag
+      id-token: write # Trusted publishing to PyPI
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.0.1
+
+      - name: Build wheel
+        run: uv build --wheel --package bauplan-expectations --clear --out-dir dist
+
+      - name: Publish wheel to PyPI
+        run: uv publish --trusted-publishing always 'dist/*.whl'
