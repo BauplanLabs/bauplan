@@ -6,7 +6,7 @@ hide_title: false
 
 DBOS is a distributed operating system for workflows: it gives you durable, exactly-once execution of Python functions, with built-in scheduling, retries, and observability. You write plain Python functions, annotate them with `@DBOS.workflow()` and `@DBOS.step()`, and DBOS takes care of orchestration, crash recovery, and state management under the hood.
 
-Bauplan exposes a Python SDK that lets you do everything with your data in code - from running pipelines to managing branches and tables. DBOS is just Python too: workflows are annotated Python functions and steps are where you perform I/O. Integrating the two is straightforward: import the Bauplan SDK inside DBOS steps and call Bauplan methods as you would in a standalone script. DBOS handles orchestration, durability, retries, and scheduling, while Bauplan executes the data work. The result is a clean split; DBOS runs the workflow, Bauplan stores and versions the tables and runs the pipelines and queries on them.
+Bauplan exposes a Python SDK that lets you do everything with your data in code - from running pipelines to managing branches and tables. DBOS is just Python too: workflows are annotated Python functions and steps are where you perform I/O. Integrating the two is straightforward: import the Bauplan SDK inside DBOS steps and call Bauplan methods as you would in a standalone script. DBOS handles orchestration, durability, retries, and scheduling, while Bauplan executes the data work. The result is a clean split; DBOS runs the workflow, Bauplan stores and versions the tables, and runs pipelines and queries on them.
 
 ## Quickstart: Run a Bauplan pipeline from a DBOS DAG
 
