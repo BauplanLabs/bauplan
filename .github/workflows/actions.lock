@@ -16,6 +16,9 @@ workflows:
         - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
         - 'actions/checkout@v6.0.2'
         - 'jdx/mise-action@v4.0.1'
+    '.github/workflows/publish-expectations.yaml':
+        - 'actions/checkout@v6.0.2'
+        - 'jdx/mise-action@v4.0.1'
     '.github/workflows/publish-sdk-types.yaml':
         - 'actions/checkout@v6.0.2'
         - 'jdx/mise-action@v4.0.1'

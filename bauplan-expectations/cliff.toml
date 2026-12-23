@@ -1,0 +1,35 @@
+# Changelog for `bauplan-expectations`, released independently of `bauplan`.
+# Run from the repo root: git-cliff -c bauplan-expectations/cliff.toml
+
+[changelog]
+trim = true
+header = ""
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="bauplan-expectations-v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [unreleased]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}
+- {{ commit.message | upper_first }} ({{ commit.id }})
+{%- endfor %}
+{% endfor %}
+"""
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+tag_pattern = "^bauplan-expectations-v[0-9].*"
+include_paths = ["bauplan-expectations/**"]
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->New Features" },
+  { message = "^fix", group = "<!-- 1 -->Bugfixes" },
+  { message = ".*", skip = true },
+]
+
+[bump]
+features_always_bump_minor = false
+breaking_always_bump_major = false
+initial_tag = "bauplan-expectations-v0.1.0"

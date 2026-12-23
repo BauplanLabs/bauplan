@@ -1,0 +1,52 @@
+name: Publish expectations
+
+# Builds the pure-Python `bauplan-expectations` package and publishes it to PyPI.
+#
+# Called by release.yaml once a `bauplan-expectations-v*` release is created; run it
+# by hand only to retry a failed publish.
+#
+# NB: If you rename this workflow, it will break PyPI trusted publishing.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-expectations-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'BauplanLabs' }}
+    environment: release
+    permissions:
+      contents: read # Clone repo at the selected branch
+      id-token: write # Trusted publishing to PyPI
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.0.1
+        with:
+          cache: false
+
+      - name: Build wheel
+        run: |
+          uv build \
+            --wheel \
+            --package bauplan-expectations \
+            --clear \
+            --out-dir dist/bauplan-expectations
+
+      # --check-url makes a re-run idempotent: files already on the index are
+      # skipped instead of failing the job.
+      - name: Publish to PyPI
+        run: |
+          uv publish \
+            --trusted-publishing always \
+            --check-url https://pypi.org/simple/ \
+            'dist/bauplan-expectations/*.whl'

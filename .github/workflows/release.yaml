@@ -81,7 +81,7 @@ jobs:
             prerelease="--prerelease"
           fi
 
-          gh release create "$TAG" --target "$release_sha" --notes "$notes" $prerelease
+          gh release create "$TAG" --title "bauplan ${TAG}" --target "$release_sha" --notes "$notes" $prerelease
 
   # Build wheels and a tarball with the CLI, and publish them to PyPI and the
   # GitHub release respectively.
@@ -107,6 +107,110 @@ jobs:
     uses: $/.github/workflows/docs.yaml
     with:
       environment: prod
+
+  # `bauplan-expectations` is released separately from bauplan.
+  release-expectations:
+    name: Release expectations
+    runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'BauplanLabs' }}
+    concurrency:
+      group: release-expectations-${{ github.ref }}
+      cancel-in-progress: false
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+    permissions:
+      contents: write # Create tags and GitHub releases
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.0.1
+        with:
+          cache: false
+      - name: Create release if unreleased
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="bauplan-expectations-v$(uv version --package bauplan-expectations --short)"
+          resp=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" 2>/dev/null) || true
+          status=$(echo "$resp" | jq -r '.status // "ok"')
+
+          if [ "$status" = "ok" ]; then
+            echo "release_created=false" >> "$GITHUB_OUTPUT"
+            echo "${tag} already released."
+            exit 0
+          elif [ "$status" != "404" ]; then
+            echo "::error::Failed to check release ${tag}: ${resp}"
+            exit 1
+          fi
+
+          notes=$(git-cliff -c bauplan-expectations/cliff.toml --tag "${tag}" --unreleased)
+          # This push is the one that changed the version, so tag it. --latest=false
+          # keeps the `bauplan` release as the repo's latest.
+          gh release create "$tag" --title "bauplan-expectations ${tag#bauplan-expectations-}" --target "$GITHUB_SHA" --notes "$notes" --latest=false
+          echo "release_created=true" >> "$GITHUB_OUTPUT"
+
+  publish-expectations:
+    name: Publish expectations
+    needs: release-expectations
+    if: ${{ needs.release-expectations.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      id-token: write # Trusted publishing to PyPI
+    uses: $/.github/workflows/publish-expectations.yaml
+
+  release-pr-expectations:
+    name: Release PR (expectations)
+    runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'BauplanLabs' }}
+    permissions:
+      contents: write # Push release branch
+      pull-requests: write # Create/update release PR
+    concurrency:
+      group: release-pr-expectations-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.0.1
+        with:
+          cache: false
+      - name: Compute version bump
+        id: bump
+        run: |
+          current="bauplan-expectations-v$(uv version --package bauplan-expectations --short)"
+          bump=$(git-cliff -c bauplan-expectations/cliff.toml --bumped-version --unreleased)
+          echo "current_version=${current}" >> "$GITHUB_OUTPUT"
+          echo "bumped_version=${bump}" >> "$GITHUB_OUTPUT"
+          echo "Current: ${current}, bump: ${bump}"
+      - name: Prepare release
+        if: steps.bump.outputs.current_version != steps.bump.outputs.bumped_version
+        env:
+          TAG: ${{ steps.bump.outputs.bumped_version }}
+        run: |
+          uv version --package bauplan-expectations --no-sync "${TAG#bauplan-expectations-v}"
+          git-cliff -c bauplan-expectations/cliff.toml --tag "${TAG}" --unreleased \
+            --prepend bauplan-expectations/CHANGELOG.md
+          git-cliff -c bauplan-expectations/cliff.toml --tag "${TAG}" --unreleased \
+            > /tmp/release-notes.md
+      - name: Create or update release PR
+        if: steps.bump.outputs.current_version != steps.bump.outputs.bumped_version
+        uses: peter-evans/create-pull-request@aa523f9db61947bd5e06efd77870ef065eae32cc # v8.1.1 # zizmor: ignore[superfluous-actions]
+        with:
+          branch: release/${{ steps.bump.outputs.bumped_version }}
+          title: "chore: release ${{ steps.bump.outputs.bumped_version }}"
+          body-path: /tmp/release-notes.md
+          commit-message: "chore: release ${{ steps.bump.outputs.bumped_version }}"
+          add-paths: |
+            bauplan-expectations/pyproject.toml
+            bauplan-expectations/CHANGELOG.md
+            uv.lock
+          delete-branch: true
+          sign-commits: true
 
   # Create or update a PR that bumps the version and changelog for the next
   # release, based on conventional commits since the last tag.
