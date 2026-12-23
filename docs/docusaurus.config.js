@@ -28,7 +28,7 @@ export default {
         "@context": "https://schema.org",
         "@type": "Organization",
         name: "Bauplan",
-        url: "https://www.bauplanlabs.com",
+        url: "https://bauplan.com",
         logo: `${siteUrl}/img/bauplan_nav_logo.png`,
         sameAs: [
           "https://github.com/BauplanLabs",
@@ -163,9 +163,9 @@ export default {
         alt: "Bauplan Labs",
         src: "img/bauplan_nav_logo.png",
         srcDark: "img/bauplan_logo.png",
-        href: "https://bauplanlabs.com",
+        href: "https://bauplan.com",
       },
-      copyright: `Copyright © ${new Date().getFullYear()} Bauplan Inc.<br/> All rights reserved · <a href="https://bauplanlabs.com/website-terms-conditions" class="footer-terms-link">Terms & Conditions</a>`,
+      copyright: `Copyright © ${new Date().getFullYear()} Bauplan Inc.<br/> All rights reserved · <a href="https://bauplan.com/website-terms-conditions" class="footer-terms-link">Terms & Conditions</a>`,
     },
     algolia: {
       appId: "X4Z23JL83Y",
