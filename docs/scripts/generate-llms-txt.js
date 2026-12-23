@@ -25,9 +25,10 @@ const BASE_URL = getBaseUrl();
 const HEADER = [
   '# Bauplan Documentation',
   '',
-  'Bauplan is a serverless data lakehouse platform where data changes follow a Git-like workflow.',
+  'Bauplan is a data platform with Git-like semantics for data lakes, designed for AI agents and people that read and change production data.',
+  'Its catalog versions Apache Iceberg tables in your own object storage with branches, commits and merges, and its compute engine runs SQL queries and Python and SQL pipelines on them.',
   'You develop and test on isolated data branches, then publish by merging into main.',
-  'The platform handles compute, storage, and orchestration automatically.',
+  'Bauplan does not schedule jobs: orchestrators call it to branch, run, check and merge.',
 ].join('\n');
 
 // Descriptions that are not useful for a docs index.

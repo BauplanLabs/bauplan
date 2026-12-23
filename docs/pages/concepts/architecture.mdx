@@ -15,7 +15,7 @@ The **control plane** is Bauplan's central management layer, shared across tenan
 
 The **data plane** executes your functions securely and efficiently within isolated, tenant-specific environments. It comprises:
 
-- **Serverless runtime:** Spins up ephemeral containers for each function invocation, optimized for fast startup and minimal overhead.
+- **Ephemeral containers:** Spins up an ephemeral container for each function invocation, optimized for fast startup and minimal overhead.
 - **Data movement:** Shares data between functions through zero-copy Arrow tables (within hosts) or over high-performance Arrow Flight (across hosts).
 - **Scheduling and caching:** Dynamically schedules functions to maximize resource usage and caches results to accelerate repeated data accesses.
 
@@ -31,7 +31,7 @@ The diagram below illustrates the flow from local development to execution and d
 flowchart LR
     A["<b>Bauplan CLI / SDK</b><br/>(Local)"]
     B["<b>Control Plane</b><br/>(Multi-tenant)<hr/><ul><li>DAG Planning</li><li>Iceberg Catalog and Branches</li></ul>"]:::accent
-    C["<b>Data Plane</b><br/>(Single-tenant)<hr/><ul><li>Serverless Function Runtime</li><li>Apache Arrow Data Streams</li><li>Caching & Function Schedule</li></ul>"]:::accent
+    C["<b>Data Plane</b><br/>(Single-tenant)<hr/><ul><li>Ephemeral Function Containers</li><li>Apache Arrow Data Streams</li><li>Caching & Function Schedule</li></ul>"]:::accent
     E["<b>Object Storage</b><br/>(Parquet, CSV, Avro)"]:::external
 
     A -->|"code"| B
@@ -72,7 +72,7 @@ flowchart LR
 
     subgraph B["Bauplan Managed Cloud<br/>(dedicated to you)"]
         direction TB
-        D["<b>Data Plane</b><br/>(compute runtime)"]:::accent
+        D["<b>Data Plane</b><br/>(compute engine)"]:::accent
     end
 
     E["<b>Your Bucket</b><br/>(in your cloud account)"]:::external
@@ -103,7 +103,7 @@ flowchart LR
 
     subgraph B["Your Cloud (BYOC VPC)<br/>(all compute runs here)"]
         direction TB
-        C["<b>Data Plane</b><br/>(compute runtime)"]:::accent
+        C["<b>Data Plane</b><br/>(compute engine)"]:::accent
         E["<b>Object Storage</b><br/>(your bucket)"]:::external
         C --> E
     end

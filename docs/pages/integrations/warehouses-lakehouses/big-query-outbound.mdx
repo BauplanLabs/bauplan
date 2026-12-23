@@ -31,7 +31,7 @@ Bauplan can use a GCP service account to access your BigQuery tables, which are 
 
 For the service account you'd like to use, [create a key pair](https://docs.cloud.google.com/iam/docs/service-account-creds) and download it as JSON. Then upload it to your AWS account as an [SSM Parameter](https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-su-create.html). Use the path `/bauplan/connectors/bigquery/<name>`, for example `/bauplan/connectors/bigquery/my-service-account`.
 
-Make sure that the AWS role you use for the Bauplan runtime has permission to access the SSM Parameter you just created. For example, you can attach the `AmazonSSMReadOnlyAccess` policy to the role, or write a custom policy to grant access to only the new SSM parameter.
+Make sure that the AWS role you use for the Bauplan data plane has permission to access the SSM Parameter you just created. For example, you can attach the `AmazonSSMReadOnlyAccess` policy to the role, or write a custom policy to grant access to only the new SSM parameter.
 
 ## Step 2: write a Bauplan pipeline that uses the BigQuery connector
 

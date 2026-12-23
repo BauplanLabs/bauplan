@@ -3,7 +3,7 @@ title: "Temporal"
 description: "Run Bauplan pipelines from a Temporal workflow - call the SDK inside Activities, create branches, pass parameters, and get durable retries and failure handling."
 ---
 
-Bauplan exposes a Python SDK that lets you do everything with your lakehouse in code - from running pipelines to managing branches and tables. Temporal is just Python too: you write Workflows and Activities as regular Python functions using the Temporal Python SDK decorators. Integrating the two is straightforward: import the Bauplan SDK inside a Temporal **Activity** and call Bauplan methods as you would in a standalone script. Temporal handles orchestration, durability, logging, and scheduling, while Bauplan executes the data work. The result is a clean split; **Temporal runs the workflow**, **Bauplan runs the pipelines, the queries, and the lakehouse infrastructure**.
+Bauplan exposes a Python SDK that lets you do everything with your data in code - from running pipelines to managing branches and tables. Temporal is just Python too: you write Workflows and Activities as regular Python functions using the Temporal Python SDK decorators. Integrating the two is straightforward: import the Bauplan SDK inside a Temporal **Activity** and call Bauplan methods as you would in a standalone script. Temporal handles orchestration, durability, logging, and scheduling, while Bauplan executes the data work. The result is a clean split; **Temporal runs the workflow**, **Bauplan stores and versions the tables and runs the pipelines and queries on them**.
 
 ## Quickstart: Run a Bauplan pipeline from a Temporal workflow
 
