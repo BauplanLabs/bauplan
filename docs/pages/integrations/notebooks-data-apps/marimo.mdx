@@ -1,6 +1,6 @@
 ---
 title: "marimo"
-description: "Build a reactive marimo notebook on Bauplan with the Python SDK - query a lakehouse branch, add date filters, and chart results, then serve it as a web app."
+description: "Build a reactive marimo notebook on Bauplan with the Python SDK - query a Bauplan branch, add date filters, and chart results, then serve it as a web app."
 hide_title: true
 ---
 
@@ -8,7 +8,7 @@ hide_title: true
 
 [marimo](https://marimo.io/) is a reactive Python notebook and app framework for building interactive tools from pure Python. You can edit as a notebook and serve the same file as a read-only web app with marimo run.
 
-Bauplan exposes a Python SDK that lets you interact with your lakehouse in code: running pipelines, managing branches, and querying tables. Integrating the two is straightforward: use Bauplan for data management and queries, and marimo for the user interface and the visualization. marimo apps are standard Python files composed of reactive cells defined with @app.cell.
+Bauplan exposes a Python SDK that lets you interact with your data in code: running pipelines, managing branches, and querying tables. Integrating the two is straightforward: use Bauplan for data management and queries, and marimo for the user interface and the visualization. marimo apps are standard Python files composed of reactive cells defined with @app.cell.
 
 ## **Prerequisites**
 
@@ -46,7 +46,7 @@ app = marimo.App()
 
 # 1) Imports
 #    - marimo as mo for UI/layout
-#    - bauplan for querying your lakehouse
+#    - bauplan for querying your Bauplan tables
 #    - pandas for dataframe ops
 #    - matplotlib for plotting
 @app.cell

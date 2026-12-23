@@ -46,8 +46,8 @@ can also send us a note at [support@bauplanlabs.com](mailto:support@bauplanlabs.
 ## How easy is it to integrate Bauplan with other tools?
 
 Pretty easy. Bauplan works directly on **your object storage**, stores
-tables in **Iceberg's open format**, and runs your code in a
-**Python-native runtime**, so it fits into modern data stacks:
+tables in **Iceberg's open format**, and runs your Python and SQL
+code **next to your data**, so it fits into modern data stacks:
 
 - **Object storage native** - runs directly on your bucket so you don't
   really have to move data in Bauplan.
@@ -75,8 +75,8 @@ possible by eliminating complexity and reducing infrastructure overhead:
   your object storage
 - **SQL querying with ACID guarantees** - Leverages Iceberg for
   transactional consistency.
-- **Flexible, serverless compute** - Run workloads efficiently
-  without managing clusters or proprietary infrastructure.
+- **Managed compute** - Run Python and SQL on an instance
+  dedicated to you, without managing clusters or proprietary infrastructure.
 
 ## Does Bauplan support versioned data access?
 
@@ -168,14 +168,14 @@ in your bucket, making it accessible to any engine that supports
 
 ## I have an orchestrator and I like it. Do I have to ditch it to use Bauplan?
 
-No, please keep it. Bauplan is not an orchestrator, it's a serverless
-Data Lakehouse. We are good at being really fast, running pipelines,
+No, please keep it. Bauplan is not an orchestrator, it's a data platform
+with Git-like semantics for data lakes. We are good at being really fast, running pipelines,
 querying, and branching data. We are not terribly good at scheduling,
 re-try and fan-out. We integrate with the outermost layer of
 orchestration, so you can keep your favorite frameworks and maintain the
 capabilities that really matter for an orchestrator. For instance, you
-can call Bauplan functions and DAGs as Airflow tasks, and Bauplan's
-optimized runtime just runs them. [Do you wanna see an
+can call Bauplan functions and DAGs as Airflow tasks, and Bauplan
+just runs them. [Do you wanna see an
 example?](https://github.com/BauplanLabs/wap_with_bauplan_and_prefect/tree/main)
 
 ## What does Bauplan mean?

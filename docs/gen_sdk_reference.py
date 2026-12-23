@@ -39,7 +39,7 @@ VARIADIC_KINDS = (griffe.ParameterKind.var_positional, griffe.ParameterKind.var_
 # reference page's front matter. Must be double-quoted in YAML: they contain
 # colons (none contain double quotes, so plain double-quoting is safe).
 SDK_PAGE_DESCRIPTIONS = {
-    'bauplan': 'Reference for the Bauplan Python SDK Client: query tables, run pipelines, import data, and manage branches, commits, tags, and jobs over Apache Iceberg lakehouses.',
+    'bauplan': 'Reference for the Bauplan Python SDK Client: query tables, run pipelines, import data, and manage branches, commits, tags, and jobs over Apache Iceberg tables.',
     'bauplan.exceptions': 'Reference for bauplan.exceptions: the Python SDK error hierarchy covering HTTP, merge conflict, not-found, forbidden, and table-plan errors raised by Bauplan.',
     'bauplan.schema': 'Reference for bauplan.schema types: Branch, Ref, Commit, Tag, Namespace, Table, Job, and DAG classes returned by the Bauplan Python SDK over Iceberg catalogs.',
     'bauplan.standard_expectations': 'Reference for bauplan.standard_expectations: built-in data quality checks for null, uniqueness, accepted values, mean, and concatenation in Bauplan pipelines.',

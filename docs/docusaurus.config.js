@@ -15,7 +15,7 @@ export default {
   ],
   title: "Bauplan Documentation",
   tagline:
-    "Version, build, and ship data pipelines like code, on a serverless Apache Iceberg lakehouse.",
+    "Bauplan is a data platform with Git-like semantics for data lakes, designed for AI agents and people that read and change production data.",
   url: siteUrl,
   baseUrl: "/",
   // Site-wide structured data. Per-page TechArticle is added in
@@ -126,7 +126,7 @@ export default {
       {
         name: "keywords",
         content:
-          "data lakehouse, git for data, apache iceberg, data pipelines, python, sql, serverless data platform, data version control",
+          "data platform, git for data, data branching, apache iceberg, data pipelines, python, sql, ai agents, data version control",
       },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Bauplan Documentation" },

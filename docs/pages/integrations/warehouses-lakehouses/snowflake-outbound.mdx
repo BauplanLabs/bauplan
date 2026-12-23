@@ -54,7 +54,7 @@ All fields are optional, include only what your setup requires.
 
 Upload this JSON to your AWS account as an SSM Parameter. Use the path `/bauplan/connectors/snowflake/<name>`, for example `/bauplan/connectors/snowflake/my-snowflake-account`.
 
-Make sure that the AWS role you use for the Bauplan runtime has permission to access the SSM Parameter you just created. For example, you can attach the `AmazonSSMReadOnlyAccess` policy to the role, or write a custom policy to grant access to only the new SSM parameter.
+Make sure that the AWS role you use for the Bauplan data plane has permission to access the SSM Parameter you just created. For example, you can attach the `AmazonSSMReadOnlyAccess` policy to the role, or write a custom policy to grant access to only the new SSM parameter.
 
 ## Step 2: write a Bauplan pipeline that uses the Snowflake connector
 

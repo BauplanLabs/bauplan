@@ -1,6 +1,6 @@
 ---
 title: "Orchestrators"
-description: "Orchestrate Bauplan pipelines with Airflow, Prefect, Dagster, Temporal, DBOS, and Orchestra while Bauplan runs the compute on your Iceberg lakehouse."
+description: "Orchestrate Bauplan pipelines with Airflow, Prefect, Dagster, Temporal, DBOS, and Orchestra while Bauplan stores and versions your Iceberg tables and runs the pipelines on them."
 ---
 
 import DocCardList from "@theme/DocCardList";
@@ -15,11 +15,11 @@ import temporalIcon from "@site/static/img/logos/temporal.png";
 Bauplan integrates seamlessly with common workflow orchestrators such as Airflow, Prefect, and Dagster. You can:
 
 - **Use your orchestrator** to manage scheduling, retries, triggers, and durable workflow execution.
-- **Use Bauplan** as the underlying data platform that actually runs your compute and manages your lakehouse.
+- **Use Bauplan** as the data platform where your tables live and change: it stores and versions them, and runs the pipelines and queries that read and write them.
 
 This division of responsibilities has several advantages:
 
-1. **Separation of orchestration and runtime.** Orchestrators remain lightweight. They don't execute heavy transformations directly. Instead they call into Bauplan, where compute is isolated, scalable, and data-aware. This avoids overloading your orchestration cluster and ensures your jobs run where they can use Bauplan's optimized object storage scans, smart caching, zero-copy branching, atomic merges, and versioned inputs.
+1. **Separation of scheduling and data work.** Orchestrators remain lightweight. They don't execute heavy transformations directly. Instead they call into Bauplan, where compute is isolated, scalable, and data-aware. This avoids overloading your orchestration cluster and ensures your jobs run where they can use Bauplan's optimized object storage scans, smart caching, zero-copy branching, atomic merges, and versioned inputs.
 2. **Simpler DAGs, less boilerplate.** Orchestration code focuses on _when_ and _under what conditions_ a job should run, not _how_ Bauplan processes data. This keeps DAGs small and maintainable, reducing the risk of monolithic deployments that are hard to test and debug.
 3. **Portable, reproducible transformation code.** All transformation logic lives in Bauplan projects. Pipelines are versioned, testable, and reproducible without depending on the orchestration context, like Airflow operators. This makes your data workflows portable across orchestrators or even runnable ad-hoc from the CLI without rewriting pipeline code.
 4. **Future-proof architecture.** By keeping orchestration and compute loosely coupled, you can evolve each layer independently. Swap Airflow for Prefect (or vice versa), adopt event-driven triggers, or move workloads between environments without rewriting data business logic. Bauplan ensures consistent execution and data management regardless of how tasks are scheduled.
