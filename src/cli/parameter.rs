@@ -1,15 +1,11 @@
 use std::{
-    io::Write,
+    io::{Write, stdout},
     path::{Path, PathBuf},
-    time,
 };
 
-use crate::cli::{Cli, color::*, format_grpc_status, with_rt, yaml};
+use crate::cli::{Output, color::*, yaml};
 use anyhow::{Context as _, anyhow, bail};
-use bauplan::{
-    grpc::{self, generated as commanderpb},
-    project::{ParameterDefault, ParameterType, ParameterValue, ProjectFile},
-};
+use bauplan::project::{ParameterDefault, ParameterType, ParameterValue, ProjectFile};
 use resolve_path::PathResolveExt as _;
 use tabwriter::TabWriter;
 
@@ -19,7 +15,6 @@ pub(crate) enum ParameterTypeArg {
     Float,
     Bool,
     Str,
-    Secret,
 }
 
 impl From<ParameterTypeArg> for bauplan::project::ParameterType {
@@ -29,7 +24,6 @@ impl From<ParameterTypeArg> for bauplan::project::ParameterType {
             ParameterTypeArg::Float => Self::Float,
             ParameterTypeArg::Bool => Self::Bool,
             ParameterTypeArg::Str => Self::Str,
-            ParameterTypeArg::Secret => Self::Secret,
         }
     }
 }
@@ -93,9 +87,6 @@ pub(crate) struct ParameterRmArgs {
   # Set boolean parameter
   bauplan parameter set debug true --type bool
 
-  # Set secret parameter
-  bauplan parameter set api_key mysecretkey --type secret --required
-
   # Set parameter from file
   bauplan parameter set config --type str --file config.json
 
@@ -127,19 +118,19 @@ pub(crate) struct ParameterSetArgs {
     pub project_dir: Option<PathBuf>,
 }
 
-pub(crate) fn handle(cli: &Cli, args: ParameterArgs) -> anyhow::Result<()> {
-    match args.command {
+pub(crate) fn handle(args: ParameterArgs, output: Output) -> anyhow::Result<()> {
+    let project = match args.command {
         ParameterCommand::Ls(args) => list_parameters(args),
         ParameterCommand::Rm(args) => remove_parameter(args),
-        ParameterCommand::Set(args) => set_parameter(cli, args),
-    }
+        ParameterCommand::Set(args) => set_parameter(args),
+    }?;
+
+    print_parameters(&project, output)
 }
 
-fn list_parameters(args: ParameterLsArgs) -> anyhow::Result<()> {
-    let project_dir = resolve_project_dir(args.project_dir.as_deref())?;
-    let project = ProjectFile::from_dir(&project_dir)?;
+fn list_parameters(args: ParameterLsArgs) -> anyhow::Result<ProjectFile> {
+    let project = load_project(args.project_dir.as_deref())?;
 
-    // Validate all the parameters as we print them.
     for (name, param) in &project.parameters {
         if param.default.is_some() {
             param
@@ -148,14 +139,13 @@ fn list_parameters(args: ParameterLsArgs) -> anyhow::Result<()> {
         }
     }
 
-    print_parameters(&project)
+    Ok(project)
 }
 
-fn remove_parameter(args: ParameterRmArgs) -> anyhow::Result<()> {
+fn remove_parameter(args: ParameterRmArgs) -> anyhow::Result<ProjectFile> {
     validate_parameter_name(&args.name)?;
 
-    let project_dir = resolve_project_dir(args.project_dir.as_deref())?;
-    let mut project = ProjectFile::from_dir(&project_dir)?;
+    let mut project = load_project(args.project_dir.as_deref())?;
 
     if !project.parameters.contains_key(&args.name) {
         anyhow::bail!("parameter not found: {:?}", args.name);
@@ -165,10 +155,10 @@ fn remove_parameter(args: ParameterRmArgs) -> anyhow::Result<()> {
         .context("unable to update parameter in project file")?;
 
     project.parameters.remove(&args.name);
-    print_parameters(&project)
+    Ok(project)
 }
 
-fn set_parameter(cli: &Cli, args: ParameterSetArgs) -> anyhow::Result<()> {
+fn set_parameter(args: ParameterSetArgs) -> anyhow::Result<ProjectFile> {
     validate_parameter_name(&args.name)?;
 
     if args.default_value.is_some() && args.file.is_some() {
@@ -181,49 +171,33 @@ fn set_parameter(cli: &Cli, args: ParameterSetArgs) -> anyhow::Result<()> {
         args.default_value
     };
 
-    let project_dir = resolve_project_dir(args.project_dir.as_deref())?;
-    let mut project = ProjectFile::from_dir(&project_dir)?;
+    let mut project = load_project(args.project_dir.as_deref())?;
 
-    let param_type = args.r#type.map(bauplan::project::ParameterType::from);
     let param = project
         .parameters
         .entry(args.name.clone())
         .or_insert(ParameterDefault {
-            param_type: param_type.unwrap_or_default(),
+            param_type: ParameterType::default(),
             required: false,
             default: None,
             description: None,
-            key: None,
         });
 
-    if param.default.is_some() && param_type.is_some() && default_value.is_none() {
-        bail!("cannot change the type of a parameter without also changing the default value");
+    if let Some(t) = args.r#type.map(ParameterType::from) {
+        if t != param.param_type && param.default.is_some() && default_value.is_none() {
+            bail!("cannot change the type of a parameter without also changing the default value");
+        }
+
+        param.param_type = t;
     }
 
     if let Some(v) = default_value {
-        if let Some(t) = param_type {
-            param.param_type = t;
-        }
-
+        let ctx = || format!("invalid value {v:?} for {}", param.param_type);
         let value = match param.param_type {
-            ParameterType::Secret => {
-                // Fetch the org-wide public key from commander.
-                let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(5));
-
-                let req = cli.traced(commanderpb::GetBauplanInfoRequest::default());
-                let (key_name, key) = with_rt(async {
-                    let mut client = grpc::Client::new_lazy(&cli.profile, timeout)?;
-
-                    client
-                        .org_default_public_key(req)
-                        .await
-                        .map_err(format_grpc_status)
-                        .context("Failed to fetch organization-default public key")
-                })?;
-
-                ParameterValue::encrypt_secret(key_name, &key, project.project.id, v)?
-            }
-            _ => parse_parameter(param.param_type, &v)?,
+            ParameterType::Int => v.parse().map(ParameterValue::Int).with_context(ctx)?,
+            ParameterType::Float => v.parse().map(ParameterValue::Float).with_context(ctx)?,
+            ParameterType::Bool => parse_bool(&v).map(ParameterValue::Bool).with_context(ctx)?,
+            ParameterType::Str => ParameterValue::Str(v),
         };
 
         param.update_default(value)?;
@@ -249,7 +223,7 @@ fn set_parameter(cli: &Cli, args: ParameterSetArgs) -> anyhow::Result<()> {
     })
     .context("unable to update parameter in project file")?;
 
-    print_parameters(&project)
+    Ok(project)
 }
 
 fn write_parameter(
@@ -262,10 +236,15 @@ fn write_parameter(
         required,
         default,
         description,
-        key,
     }) = param
     else {
-        yaml::mapping_at_path(doc, &["parameters"])?.remove(name);
+        let mut parameters = yaml::mapping_at_path(doc, &["parameters"])?;
+        parameters.remove(name);
+
+        // As in `init`, we omit the `parameters` section when it's empty.
+        if parameters.as_ref().is_empty() {
+            doc.as_mut().make_mapping().remove("parameters");
+        }
         return Ok(());
     };
 
@@ -287,12 +266,6 @@ fn write_parameter(
         v => bail!("invalid type for parameter default: {v:?}"),
     }
 
-    if let Some(k) = &key {
-        yaml::upsert_str(&mut entry, "key", k)
-    } else {
-        entry.remove("key");
-    }
-
     if let Some(d) = &description {
         yaml::upsert_str(&mut entry, "description", d)
     } else {
@@ -308,15 +281,16 @@ fn write_parameter(
     Ok(())
 }
 
-pub(crate) fn resolve_project_dir(arg: Option<&Path>) -> std::io::Result<PathBuf> {
-    if let Some(p) = arg {
-        Ok(p.try_resolve()?.into_owned())
-    } else {
-        std::env::current_dir()
-    }
+fn load_project(dir: Option<&Path>) -> anyhow::Result<ProjectFile> {
+    let dir = match dir {
+        Some(path) => path.try_resolve()?.into_owned(),
+        None => std::env::current_dir()?,
+    };
+
+    Ok(ProjectFile::from_dir(dir)?)
 }
 
-pub(crate) fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
+fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
     if name.trim().is_empty() {
         bail!("empty parameter name");
     }
@@ -328,29 +302,6 @@ pub(crate) fn validate_parameter_name(name: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Parse a raw parameter string as a value. Should only be called for
-/// non-secret parameters.
-pub(crate) fn parse_parameter(
-    param_type: ParameterType,
-    value: &str,
-) -> anyhow::Result<ParameterValue> {
-    let ctx = || format!("invalid value {value:?} for {param_type}");
-    let parsed = match param_type {
-        ParameterType::Int => value.parse().map(ParameterValue::Int).with_context(ctx)?,
-        ParameterType::Float => value.parse().map(ParameterValue::Float).with_context(ctx)?,
-        ParameterType::Bool => parse_bool(value)
-            .map(ParameterValue::Bool)
-            .with_context(ctx)?,
-        ParameterType::Str => ParameterValue::Str(value.to_string()),
-        ParameterType::Vault => ParameterValue::Vault(value.to_string()),
-        ParameterType::Secret => {
-            panic!("parse_parameter called on secret")
-        }
-    };
-
-    Ok(parsed)
-}
-
 fn parse_bool(s: &str) -> anyhow::Result<bool> {
     match s.to_lowercase().as_str() {
         "true" | "yes" | "1" | "on" => Ok(true),
@@ -359,7 +310,14 @@ fn parse_bool(s: &str) -> anyhow::Result<bool> {
     }
 }
 
-fn print_parameters(project: &ProjectFile) -> anyhow::Result<()> {
+fn print_parameters(project: &ProjectFile, output: Output) -> anyhow::Result<()> {
+    if output == Output::Json {
+        let mut out = stdout().lock();
+        serde_json::to_writer(&mut out, &project.parameters)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+
     let mut tw = TabWriter::new(anstream::stdout().lock()).ansi(true);
     writeln!(&mut tw, "NAME\tTYPE\tREQUIRED\tDEFAULT\tDESCRIPTION")?;
 

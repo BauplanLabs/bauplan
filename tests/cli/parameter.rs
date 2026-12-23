@@ -1,33 +1,25 @@
 use crate::bauplan;
-use predicates::str::contains;
 
 #[test]
-fn set_secret_parameter() {
-    let tmp = tempfile::tempdir().unwrap();
-    for entry in std::fs::read_dir("tests/fixtures/parameters").unwrap() {
-        let entry = entry.unwrap();
-        std::fs::copy(entry.path(), tmp.path().join(entry.file_name())).unwrap();
-    }
-
-    let p = tmp.path().to_str().unwrap();
-
-    bauplan()
+fn list_parameters_json() {
+    let output = bauplan()
         .args([
             "parameter",
-            "set",
-            "--type",
-            "secret",
+            "ls",
+            "-O",
+            "json",
             "-p",
-            p,
-            "test_secret",
-            "some-value",
+            "tests/fixtures/parameters",
         ])
         .assert()
         .success();
-
-    bauplan()
-        .args(["parameter", "ls", "-p", p])
-        .assert()
-        .success()
-        .stdout(contains("test_secret"));
+    let parameters: serde_json::Value =
+        serde_json::from_slice(&output.get_output().stdout).unwrap();
+    assert_eq!(parameters["location_id"]["default"], 138);
+    assert_eq!(parameters["golden_ratio"]["default"], 1.666);
+    assert_eq!(parameters["use_random_forest"]["default"], true);
+    assert_eq!(
+        parameters["start_datetime"]["default"],
+        "2023-01-01T00:00:00+00:00"
+    );
 }

@@ -36,25 +36,6 @@ fn run_json_output() {
 }
 
 #[test]
-fn executor_pip_install_error() {
-    bauplan()
-        .args([
-            "run",
-            "--ref",
-            "main",
-            "--dry-run",
-            "--no-cache",
-            "-p",
-            "tests/fixtures/simple_taxi_dag",
-            "--arg",
-            "executor.pip-install-error=true",
-        ])
-        .assert()
-        .code(1)
-        .stderr(contains("an internal error occurred"));
-}
-
-#[test]
 fn expectations_returns_int() {
     bauplan()
         .args([
@@ -85,7 +66,7 @@ fn run_failing_expectation() {
 }
 
 #[test]
-fn run_failing_expectation_strict_on() {
+fn run_assert_in_expectation() {
     bauplan()
         .args([
             "run",
@@ -100,30 +81,15 @@ fn run_failing_expectation_strict_on() {
 }
 
 #[test]
-fn failing_expectation() {
+fn skip_failing_expectation() {
     bauplan()
         .args([
             "run",
             "--dry-run",
             "--no-cache",
-            "--no-strict",
+            "--skip-expectations",
             "-p",
             "tests/fixtures/failing_expectation",
-        ])
-        .assert()
-        .success();
-}
-
-#[test]
-fn run_assert_in_expectation() {
-    bauplan()
-        .args([
-            "run",
-            "--dry-run",
-            "--no-cache",
-            "--no-strict",
-            "-p",
-            "tests/fixtures/assert_in_expectation",
         ])
         .assert()
         .success();
@@ -265,32 +231,6 @@ fn parameters_project_default_values() {
 }
 
 #[test]
-fn parameters_project_kms_ssm() {
-    bauplan()
-        .args([
-            "run",
-            "--no-cache",
-            "--dry-run",
-            "-p", "tests/fixtures/parameters_kms_ssm",
-            "--param", "my_secret_key_2=this is another secret",
-            "--param", "my_vault_override_us_with_eu=awsssm:///arn:aws:ssm:eu-west-1:381492128837:parameter/e2e/secure-string-parameter",
-            "--param", "my_vault_override_eu_with_us=awsssm:///arn:aws:ssm:us-east-1:381492128837:parameter/e2e/secure-string-parameter",
-        ])
-        .assert()
-        .success()
-        .stderr(contains("my_secret_key_1=this is my secret"))
-        .stderr(contains("my_secret_key_2=this is another secret"))
-        .stderr(contains("my_vault_string_us=This is the US string value"))
-        .stderr(contains("my_vault_string_list_us=this,is,the,us,string,list,value"))
-        .stderr(contains("my_vault_secure_string_us=This is the US encrypted string value"))
-        .stderr(contains("my_vault_override_us_with_eu=This is the EU encrypted string value"))
-        .stderr(contains("my_vault_string_eu=This is the EU string value"))
-        .stderr(contains("my_vault_string_list_eu=this,is,the,eu,string,list,value"))
-        .stderr(contains("my_vault_secure_string_eu=This is the EU encrypted string value"))
-        .stderr(contains("my_vault_override_eu_with_us=This is the US encrypted string value"));
-}
-
-#[test]
 fn parquet_field_ids() {
     bauplan()
         .args([
@@ -380,23 +320,4 @@ fn sdk_expectations_project() {
         .assert()
         .success()
         .stderr(contains("Running on python 3.12."));
-}
-
-#[test]
-fn without_transaction() {
-    let branch = test_branch("run_without_transaction");
-
-    bauplan()
-        .args([
-            "run",
-            "--no-cache",
-            "--no-transaction",
-            "--ref",
-            &branch.name,
-            "-p",
-            "tests/fixtures/simple_taxi_dag",
-        ])
-        .assert()
-        .success()
-        .stderr(contains("num_rows= 430488"));
 }
