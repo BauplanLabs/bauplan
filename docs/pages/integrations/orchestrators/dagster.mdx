@@ -5,7 +5,7 @@ description: "Run Bauplan pipelines from a Dagster job using the Python SDK - au
 
 [Dagster](https://dagster.io/) is a modern orchestrator designed specifically for data applications. Instead of just scheduling tasks, it treats pipelines as first-class objects, with strong typing, assets, and metadata built in. This makes it attractive for teams who want observability and reproducibility beyond traditional DAGs.
 
-Bauplan exposes a Python SDK that lets you do everything with your data in code - from running pipelines to managing branches and tables. Dagster, like Bauplan, is just Python: jobs and ops are regular functions decorated with Dagster's APIs. Integrating the two is straightforward: import the Bauplan SDK inside your Dagster ops and call Bauplan methods as you would in a standalone script. Dagster handles orchestration, logging, and scheduling, while Bauplan executes the data work. The result is a clean split; Dagster runs the workflow, Bauplan stores and versions the tables and runs the pipelines and queries on them.
+Bauplan exposes a Python SDK that lets you do everything with your data in code - from running pipelines to managing branches and tables. Dagster, like Bauplan, is just Python: jobs and ops are regular functions decorated with Dagster's APIs. Integrating the two is straightforward: import the Bauplan SDK inside your Dagster ops and call Bauplan methods as you would in a standalone script. Dagster handles orchestration, logging, and scheduling, while Bauplan executes the data work. The result is a clean split; Dagster runs the workflow, Bauplan stores the tables, versions them, and runs the pipelines and queries on them.
 
 ## Quickstart: Run a Bauplan pipeline from a Dagster job
 

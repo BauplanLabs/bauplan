@@ -7,7 +7,7 @@ description: "How Bauplan splits work between a multi-tenant control plane, a si
 
 Bauplan's architecture is organized around three main components: a *multi-tenant* **control plane**, a *single-tenant* **data plane**, and a *customer-owned* **storage layer**.
 
-The **control plane** is Bauplan's central management layer, shared across tenants. It handles metadata, planning, and orchestration. No user data ever reaches this layer. Its main responsibilities are:
+The **control plane** is Bauplan's central management layer, shared across tenants. It handles metadata and planning. No user data ever reaches this layer. Its main responsibilities are:
 
 - **Code parsing and planning:** Analyzes Python decorators and SQL statements to build a logical DAG of functions and package dependencies.
 - **Metadata resolution:** Uses the Iceberg catalog to determine the exact state of tables, branches, and commits necessary for execution.
@@ -15,7 +15,7 @@ The **control plane** is Bauplan's central management layer, shared across tenan
 
 The **data plane** executes your functions securely and efficiently within isolated, tenant-specific environments. It comprises:
 
-- **Ephemeral containers:** Spins up an ephemeral container for each function invocation, optimized for fast startup and minimal overhead.
+- **Ephemeral containers:** Each function invocation runs in its own container, optimized for fast startup and minimal overhead.
 - **Data movement:** Shares data between functions through zero-copy Arrow tables (within hosts) or over high-performance Arrow Flight (across hosts).
 - **Scheduling and caching:** Dynamically schedules functions to maximize resource usage and caches results to accelerate repeated data accesses.
 
