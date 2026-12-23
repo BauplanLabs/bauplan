@@ -283,6 +283,9 @@ function cleanMdxContent(content) {
   // Decorative nav lines like "📚 [Learn more →](/overview/)"
   cleaned = cleaned.replace(/^[^\x00-\x7F]+\s*\[[^\]]+\]\([^)]+\)\s*$/gm, '');
 
+  // Docusaurus `pathname://` links to static files become plain relative links
+  cleaned = cleaned.replace(/\]\(pathname:\/\//g, '](');
+
   cleaned = cleaned.replace(/^\s+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 
   return cleaned.replace(/\x00CODE(\d+)\x00/g, (_, i) => code[i]);

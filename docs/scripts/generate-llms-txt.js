@@ -15,7 +15,7 @@ const OUTPUT_PATH = path.join(__dirname, '..', 'static', 'llms.txt');
 function getBaseUrl() {
   if (process.env.DOCS_URL) return process.env.DOCS_URL.replace(/\/+$/, '');
   const config = fs.readFileSync(path.join(__dirname, '..', 'docusaurus.config.js'), 'utf8');
-  const m = config.match(/["']([^"']*bauplanlabs\.com[^"']*)["']/);
+  const m = config.match(/["']([^"']*docs\.bauplan\.com[^"']*)["']/);
   if (!m) throw new Error('Could not find fallback url in docusaurus.config.js');
   return m[1].replace(/\/+$/, ''); // strip trailing slash
 }

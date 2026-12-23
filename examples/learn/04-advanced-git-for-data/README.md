@@ -2,7 +2,7 @@
 
 A deep dive into Bauplan's git-for-data model through a series of SDK commands that go beyond basic pipeline runs. The script `git_for_data_tour.py` walks through 12 steps that cover branching, time travel, tagging, fault isolation, reverts, and multi-step transactions - all driven by the Python SDK.
 
-For an exhaustive introduction to the core concepts of git for data see https://docs.bauplanlabs.com/concepts/git_for_data
+For an exhaustive introduction to the core concepts of git for data see https://docs.bauplan.com/concepts/git_for_data
 
 ## Overview
 

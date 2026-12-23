@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://docs.bauplanlabs.com">Docs</a> &middot;
+  <a href="https://docs.bauplan.com">Docs</a> &middot;
   <a href="https://app.bauplanlabs.com/api-keys">Get an API key</a> &middot;
-  <a href="https://docs.bauplanlabs.com/tutorial/quick_start">Quick Start</a>
+  <a href="https://docs.bauplan.com/tutorial/quick_start">Quick Start</a>
 </p>
 
 ---
@@ -20,9 +20,9 @@ Welcome to our end-to-end examples! Each project is self-contained and walks you
 Every example assumes the following setup:
 
 1. **Bauplan account** - sign up at [bauplanlabs.com](https://www.bauplanlabs.com/#join) and get your [API key](https://app.bauplanlabs.com/api-keys).
-2. **CLI and SDK** - install the Bauplan CLI and Python SDK. See the [installation docs](https://docs.bauplanlabs.com/tutorial/installation).
+2. **CLI and SDK** - install the Bauplan CLI and Python SDK. See the [installation docs](https://docs.bauplan.com/tutorial/installation).
 3. **uv** - we use [uv](https://docs.astral.sh/uv/) for Python dependency management. Inside any example folder, run `uv sync` to install its dependencies.
-4. **Familiarity with the basics** - if you're new to Bauplan, start with the [quick start tutorial](https://docs.bauplanlabs.com/tutorial/quick_start).
+4. **Familiarity with the basics** - if you're new to Bauplan, start with the [quick start tutorial](https://docs.bauplan.com/tutorial/quick_start).
 
 > Bauplan operates entirely in the cloud. Your local scripts communicate with the platform, which orchestrates and executes data workflows on serverless infrastructure - there is nothing to provision or manage.
 
@@ -54,7 +54,7 @@ Full applications that combine Bauplan with third-party tools and services. Find
 
 ## Learn more
 
-- [Bauplan documentation](https://docs.bauplanlabs.com/)
+- [Bauplan documentation](https://docs.bauplan.com/)
 - [Architecture paper](https://arxiv.org/pdf/2410.17465) - the design behind Bauplan
 - [Ergonomics paper](https://arxiv.org/pdf/2602.02335) - developer experience and API design
 - [bauplanlabs.com](https://www.bauplanlabs.com/) - product overview

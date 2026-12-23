@@ -47,7 +47,7 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://docs.bauplanlabs.com/"
+Documentation = "https://docs.bauplan.com/"
 Homepage = "https://www.bauplanlabs.com/"
 Issues = "https://github.com/BauplanLabs/bauplan/issues"
 Repository = "https://github.com/BauplanLabs/bauplan/"

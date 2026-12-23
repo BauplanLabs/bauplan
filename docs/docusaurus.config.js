@@ -3,7 +3,7 @@ import redirects from "./redirects.js";
 import { themeCSS } from "./src/mermaid/theme.js";
 import { darkTheme, lightTheme } from "./src/prism/theme.js";
 
-const siteUrl = process.env.DOCS_URL || "https://docs.bauplanlabs.com";
+const siteUrl = process.env.DOCS_URL || "https://docs.bauplan.com";
 const posthogApiKey =
   process.env.DOCS_ENV === "prod" ? process.env.POSTHOG_API_KEY : undefined;
 
