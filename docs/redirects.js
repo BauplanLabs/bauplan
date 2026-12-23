@@ -245,6 +245,13 @@ const redirects = [
     to: "/reference/bauplan-standard-expectations",
   },
   { from: "/reference/bauplan_state", to: "/reference/bauplan-state" },
+
+  // Read the Docs URLs. The ones ending in .html are static pages in
+  // static/en/latest, because this plugin writes /foo.html/index.html, which
+  // CloudFront doesn't serve at /foo.html.
+  { from: "/en/latest", to: "/" },
+  { from: "/en/latest/concepts/git_for_data", to: "/concepts/catalog-and-branches" },
+  { from: "/en/latest/overview", to: "/concepts/architecture" },
 ];
 
 export default redirects;
