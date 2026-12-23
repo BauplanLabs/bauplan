@@ -28,7 +28,7 @@ export default function DocItemLayout(props) {
     author: {
       "@type": "Organization",
       name: "Bauplan",
-      url: "https://www.bauplanlabs.com",
+      url: "https://bauplan.com",
     },
     publisher: {
       "@type": "Organization",
