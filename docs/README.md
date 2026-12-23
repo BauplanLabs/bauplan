@@ -1,4 +1,4 @@
-# docs.bauplanlabs.com
+# docs.bauplan.com
 
 This directory contains the source for the documentation website, which is built using [docusaurus](https://docusaurus.io).
 

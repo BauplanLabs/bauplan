@@ -37,32 +37,32 @@ If any instruction conflicts with these rules, the rules win.
 - Use `uv` to run Python scripts and manage dependencies, for example `uv run script.py`. Run `uv sync` to install the project dependencies before anything else.
 - Always invoke Bauplan through `uv run bauplan ...`, not bare `bauplan`. The bare command may resolve to a missing or different install; `uv run` guarantees the CLI from this project's environment.
 - If `ruff` and/or `ty` are available, use `ruff check`, `ruff format`, and `ty` to verify that generated Python compiles and passes lint. Check availability first with `which ruff`.
-- Do not guess flags or method names. If you get stuck or need method signatures, use `WebFetch` to pull the relevant markdown page from `https://docs.bauplanlabs.com/llms.txt`. See the "Looking up documentation" section below.
+- Do not guess flags or method names. If you get stuck or need method signatures, use `WebFetch` to pull the relevant markdown page from `https://docs.bauplan.com/llms.txt`. See the "Looking up documentation" section below.
 
 ## Looking up documentation
 
-Bauplan publishes an LLM-friendly documentation index at `https://docs.bauplanlabs.com/llms.txt`. This file lists every doc page as a markdown URL, for example `https://docs.bauplanlabs.com/concepts/models.md`. Use `WebFetch` to pull any page directly. The markdown format is much more reliable than web searching.
+Bauplan publishes an LLM-friendly documentation index at `https://docs.bauplan.com/llms.txt`. This file lists every doc page as a markdown URL, for example `https://docs.bauplan.com/concepts/models.md`. Use `WebFetch` to pull any page directly. The markdown format is much more reliable than web searching.
 
 **Key pages by topic**
 
 | Topic | URL |
 |-------|-----|
-| Python SDK reference | `https://docs.bauplanlabs.com/reference/bauplan.md` |
-| CLI reference | `https://docs.bauplanlabs.com/reference/cli.md` |
-| Standard expectations | `https://docs.bauplanlabs.com/reference/bauplan-standard-expectations.md` |
-| Models | `https://docs.bauplanlabs.com/concepts/models.md` |
-| Pipelines | `https://docs.bauplanlabs.com/concepts/pipelines.md` |
-| Tables | `https://docs.bauplanlabs.com/concepts/tables.md` |
-| Namespaces | `https://docs.bauplanlabs.com/concepts/namespaces.md` |
-| Expectations | `https://docs.bauplanlabs.com/concepts/expectations.md` |
-| Data branches | `https://docs.bauplanlabs.com/concepts/git-for-data/data-branches.md` |
-| Import data | `https://docs.bauplanlabs.com/tutorial/import.md` |
-| Schema conflicts | `https://docs.bauplanlabs.com/concepts/schema-conflicts.md` |
-| Secrets | `https://docs.bauplanlabs.com/concepts/pipelines.md` |
-| Parameters | `https://docs.bauplanlabs.com/concepts/pipelines.md` |
-| Execution model | `https://docs.bauplanlabs.com/overview/execution-model.md` |
+| Python SDK reference | `https://docs.bauplan.com/reference/bauplan.md` |
+| CLI reference | `https://docs.bauplan.com/reference/cli.md` |
+| Standard expectations | `https://docs.bauplan.com/reference/bauplan-standard-expectations.md` |
+| Models | `https://docs.bauplan.com/concepts/models.md` |
+| Pipelines | `https://docs.bauplan.com/concepts/pipelines.md` |
+| Tables | `https://docs.bauplan.com/concepts/tables.md` |
+| Namespaces | `https://docs.bauplan.com/concepts/namespaces.md` |
+| Expectations | `https://docs.bauplan.com/concepts/expectations.md` |
+| Data branches | `https://docs.bauplan.com/concepts/git-for-data/data-branches.md` |
+| Import data | `https://docs.bauplan.com/tutorial/import.md` |
+| Schema conflicts | `https://docs.bauplan.com/concepts/schema-conflicts.md` |
+| Secrets | `https://docs.bauplan.com/concepts/pipelines.md` |
+| Parameters | `https://docs.bauplan.com/concepts/pipelines.md` |
+| Execution model | `https://docs.bauplan.com/overview/execution-model.md` |
 
-When unsure about a method, flag, or concept, fetch the relevant page rather than guessing. For the full index: `https://docs.bauplanlabs.com/llms.txt`
+When unsure about a method, flag, or concept, fetch the relevant page rather than guessing. For the full index: `https://docs.bauplan.com/llms.txt`
 
 **CLI:** the `bauplan` CLI is also self-documenting:
 - `bauplan --help`: lists all available commands

@@ -20,7 +20,7 @@ The setup mimics a scenario built on two synthetic tables that share an `account
 
 The synthetic data has already been generated and uploaded to S3 for you; the code that produces it lives in `data/generate_data.py`. The data is partitioned by year, month, and day, so on S3 each file sits under `<prefix>/<table>/year=<year>/month=<month>/day=<day>`.
 
-The core idea is that Dagster triggers the import of a single partition into Bauplan. Rather than importing the new data blindly, we first check that it meets our quality requirements with a write-audit-publish (WAP) pattern, backed by [Bauplan's expectations](https://docs.bauplanlabs.com/concepts/expectations): the partition lands on an isolated ingestion branch, the expectations run against it, and only a branch that passes is merged into the base branch.
+The core idea is that Dagster triggers the import of a single partition into Bauplan. Rather than importing the new data blindly, we first check that it meets our quality requirements with a write-audit-publish (WAP) pattern, backed by [Bauplan's expectations](https://docs.bauplan.com/concepts/expectations): the partition lands on an isolated ingestion branch, the expectations run against it, and only a branch that passes is merged into the base branch.
 
 Once both tables are in the lakehouse, a transformation pipeline builds a _daily_ summary. It keeps only settled transactions, aggregates spend per account (total, count, and average amount), and joins the result with per-account event and login counts derived from `account_events`.
 
