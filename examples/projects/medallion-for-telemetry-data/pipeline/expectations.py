@@ -18,9 +18,7 @@ from bauplan.standard_expectations import expect_column_no_nulls
 def test_no_null_datetime(
     data: Annotated[pa.Table, Model("signal_clean")],
 ) -> bool:
-    result = expect_column_no_nulls(data, "dateTime")
-    assert result, "dateTime column must have no null values"
-    return result
+    return expect_column_no_nulls(data, "dateTime")
 
 
 @bauplan.expectation()
@@ -28,9 +26,7 @@ def test_no_null_datetime(
 def test_no_null_signal(
     data: Annotated[pa.Table, Model("signal_clean")],
 ) -> bool:
-    result = expect_column_no_nulls(data, "signal")
-    assert result, "signal column must have no null values"
-    return result
+    return expect_column_no_nulls(data, "signal")
 
 
 @bauplan.expectation()
@@ -38,6 +34,4 @@ def test_no_null_signal(
 def test_no_null_value(
     data: Annotated[pa.Table, Model("signal_clean")],
 ) -> bool:
-    result = expect_column_no_nulls(data, "value")
-    assert result, "value column must have no null values"
-    return result
+    return expect_column_no_nulls(data, "value")

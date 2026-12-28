@@ -61,14 +61,8 @@ def test_on_scene_not_before_request(
 
     reversed_timestamps = pc.field("on_scene_datetime") < pc.field("request_datetime")
     violation_count = data.filter(reversed_timestamps).num_rows
-    is_order_valid = violation_count == 0
 
-    assert is_order_valid, (
-        f"expectation test failed: {violation_count} rows have "
-        "on_scene_datetime before request_datetime"
-    )
-
-    return is_order_valid
+    return violation_count == 0
 ```
 
 ## Try it yourself
