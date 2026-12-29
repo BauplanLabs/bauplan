@@ -157,6 +157,7 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
   --ifm-pagination-nav-color-hover: var(--bp-text-primary);
   --ifm-hover-link-color: var(--accent-text);
   --ifm-link-hover-color: var(--accent-text);
+  --link-underline-hover: var(--bp-color-coral-400);
   --ifm-hover-overlay: color-mix(in srgb, var(--bp-text-primary) 6%, transparent);
   --ifm-breadcrumb-color-active: var(--docsearch-text-color);
   --ifm-color-secondary-contrast-background: transparent;
@@ -260,6 +261,11 @@ div[class*="codeBlockContainer"] {
   box-shadow: none;
 }
 
+/* Copy button at 70% while the pointer is over the block */
+.theme-code-block:hover div[class*="buttonGroup"] button {
+  opacity: 0.7;
+}
+
 div[class*="codeBlockContainer"] div[class*="codeBlockTitle"] {
   background: var(--code-title-background) !important;
   color: var(--ifm-font-color-base) !important;
@@ -287,9 +293,9 @@ a:has(> code):hover code {
   background: var(--bp-color-neutral-200);
 }
 
-/* Links in text: surrounding text colour, 1px Neutral 400 underline; on hover
-   the underline turns Ink at 2px. Admonition links excluded */
-.markdown :is(p, li, td, th, blockquote):not(.theme-admonition *) a:not(.hash-link):not(:has(> code)) {
+/* Links in text, callouts included: surrounding text colour, 1px Neutral 400
+   underline. Visited links are Graphite; on hover the underline turns Coral at 2px */
+.markdown :is(p, li, td, th, blockquote) a:not(.hash-link):not(:has(> code)) {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--bp-line-branch);
@@ -297,19 +303,26 @@ a:has(> code):hover code {
   text-underline-offset: 3px;
 }
 
-.markdown :is(p, li, td, th, blockquote):not(.theme-admonition *) a:not(.hash-link):not(:has(> code)):hover {
-  color: inherit;
-  text-decoration-color: var(--bp-text-primary);
+.markdown :is(p, li, td, th, blockquote) a:not(.hash-link):not(:has(> code)):visited {
+  color: var(--bp-text-secondary);
+}
+
+.markdown :is(p, li, td, th, blockquote) a:not(.hash-link):not(:has(> code)):hover {
+  text-decoration-color: var(--link-underline-hover);
   text-decoration-thickness: 2px;
 }
 
-/* Linked code: inline code with a 1px Neutral 400 bottom border, Ink on hover */
+/* Linked code: inline code with the same underline, drawn as a bottom border */
 .markdown a[href] > code {
   border-bottom: 1px solid var(--bp-line-branch);
 }
 
+.markdown a[href]:visited > code {
+  color: var(--bp-text-secondary);
+}
+
 .markdown a[href]:hover > code {
-  border-bottom-color: var(--bp-text-primary);
+  border-bottom: 2px solid var(--link-underline-hover);
 }
 
 /* Code in table-of-contents entries: the entry's colour */
@@ -421,6 +434,8 @@ footer {
   --docs-page: var(--bp-color-neutral-900);
   --docs-card: var(--bp-color-neutral-800);
   --docs-well: var(--bp-color-neutral-800);
+  --code-background: var(--bp-brand-ink);
+  --link-underline-hover: var(--bp-color-coral-300);
 
   /* Text on Paper White fills, such as a hovered outline button */
   --ifm-font-color-base-inverse: var(--bp-brand-ink);

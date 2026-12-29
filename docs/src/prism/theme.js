@@ -1,16 +1,12 @@
-// Code block colours from the Bauplan brand tokens. Keywords Canary, function
-// and class names Coral, strings Seaglass, literals Canary, comments Neutral.
-// Everything else is plain text.
-const makeTheme = ({ plain, background, keyword, func, string, literal, decorator, punctuation, comment }) => ({
+// Code block colours from the Bauplan brand tokens. Keywords Coral, strings
+// Seaglass, literals Canary, comments and decorators Neutral. Everything else,
+// function and class names included, is plain text.
+const makeTheme = ({ plain, background, keyword, string, literal, decorator, punctuation, comment }) => ({
   plain: { color: plain, backgroundColor: background },
   styles: [
     {
       types: ["keyword", "builtin", "key", "atrule", "tag", "selector"],
       style: { color: keyword },
-    },
-    {
-      types: ["function", "class-name"],
-      style: { color: func },
     },
     {
       types: ["string", "char", "attr-value", "regex", "url"],
@@ -37,8 +33,7 @@ const makeTheme = ({ plain, background, keyword, func, string, literal, decorato
 export const lightTheme = makeTheme({
   plain: "#1B1616", // Ink
   background: "#FFFFFF", // Paper White
-  keyword: "#6F690F", // Canary 700
-  func: "#8A1C07", // Coral 700
+  keyword: "#BC260A", // Coral 600
   string: "#3A6B72", // Seaglass 700
   literal: "#6F690F", // Canary 700
   decorator: "#635959", // Neutral 600
@@ -46,12 +41,11 @@ export const lightTheme = makeTheme({
 });
 
 export const darkTheme = makeTheme({
-  plain: "#FFFFFF", // Paper White
-  background: "#322C2C", // Neutral 800
-  keyword: "#E9DE4D", // Canary 400
-  func: "#F66C54", // Coral 400
+  plain: "#F7F6F5", // Mist
+  background: "#1B1616", // Ink
+  keyword: "#F66C54", // Coral 400
   string: "#7DC3CC", // Seaglass 500
-  literal: "#E9DE4D", // Canary 400
+  literal: "#C7BB19", // Canary 500
   decorator: "#C4BEBD", // Neutral 300
   punctuation: "#C4BEBD", // Neutral 300
   comment: "#A39B9A", // Neutral 400

@@ -1,8 +1,7 @@
 /* Terminal window around shell code blocks: window bar, code body, prompt.
-   Card ground in both modes; light code colours in light mode, dark code
-   colours in dark mode */
+   Code block ground in both modes; light code colours in light mode, dark
+   code colours in dark mode */
 .terminal-window {
-  --code-background: var(--docs-card);
   --code-border: var(--bp-line-rule);
   --terminal-bar: var(--docs-well);
   --terminal-text: var(--bp-text-primary);
@@ -18,7 +17,7 @@
 }
 
 [data-theme='dark'] .terminal-window {
-  --terminal-text: var(--bp-color-neutral-0);
+  --terminal-text: var(--bp-color-neutral-50);
   --terminal-title: var(--bp-color-neutral-300);
   --terminal-muted: var(--bp-color-neutral-400);
   --terminal-prompt: var(--bp-color-neutral-400);
@@ -144,12 +143,12 @@ button.terminal-window__dot {
 
 /* Dark mode token colours from the dark code palette. Light mode uses the
    light Prism theme */
-[data-theme='dark'] .terminal-window .token:is(.keyword, .builtin, .number, .boolean, .constant, .symbol) {
-  color: var(--bp-color-canary-400) !important;
+[data-theme='dark'] .terminal-window .token:is(.keyword, .builtin) {
+  color: var(--bp-color-coral-400) !important;
 }
 
-[data-theme='dark'] .terminal-window .token:is(.function, .class-name) {
-  color: var(--bp-color-coral-400) !important;
+[data-theme='dark'] .terminal-window .token:is(.number, .boolean, .constant, .symbol) {
+  color: var(--bp-color-canary-500) !important;
 }
 
 [data-theme='dark'] .terminal-window .token:is(.string, .char, .attr-value, .regex, .url) {
