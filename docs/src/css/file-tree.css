@@ -1,8 +1,8 @@
-/* File trees (```tree fences): card ground in both modes; light code colours
+/* File trees (```tree fences): code block ground in both modes; light code colours
    in light mode, dark code colours in dark mode. Folders stay neutral so they
    do not clash with the SQL file color */
 .file-tree {
-  --file-tree-background: var(--docs-card);
+  --file-tree-background: var(--code-background);
   --file-tree-border: var(--bp-line-rule);
   --file-tree-text: var(--bp-text-primary);
   --file-tree-muted: var(--bp-color-neutral-600);
