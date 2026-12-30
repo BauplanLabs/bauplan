@@ -183,22 +183,22 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
 }
 
 /* Headings: page title Medium 40/44, h2 Regular 28/34, h3 Regular 22/28,
-   all at -2% tracking. Card titles and the docs home page keep their own */
-html:not(.docs-doc-id-tutorial\/index) .markdown h1 {
+   all at -2% tracking. Card titles and the docs home page title keep their own */
+html:not(.docs-doc-id-index) .markdown h1 {
   font-size: 40px;
   line-height: 44px;
   font-weight: var(--bp-font-weight-medium);
   letter-spacing: -0.02em;
 }
 
-html:not(.docs-doc-id-tutorial\/index) .markdown h2:not([class*="cardTitle"]) {
+.markdown h2:not([class*="cardTitle"]) {
   font-size: 28px;
   line-height: 34px;
   font-weight: var(--bp-font-weight-regular);
   letter-spacing: -0.02em;
 }
 
-html:not(.docs-doc-id-tutorial\/index) .markdown h3 {
+.markdown h3 {
   font-size: 22px;
   line-height: 28px;
   font-weight: var(--bp-font-weight-regular);
@@ -206,7 +206,7 @@ html:not(.docs-doc-id-tutorial\/index) .markdown h3 {
 }
 
 @media (max-width: 768px) {
-  html:not(.docs-doc-id-tutorial\/index) .markdown h1 {
+  html:not(.docs-doc-id-index) .markdown h1 {
     font-size: 32px;
     line-height: 36px;
   }
@@ -435,6 +435,7 @@ footer {
   --docs-card: var(--bp-color-neutral-800);
   --docs-well: var(--bp-color-neutral-800);
   --code-background: var(--bp-brand-ink);
+  --docsearch-hit-highlight-color: var(--bp-color-neutral-700);
   --link-underline-hover: var(--bp-color-coral-300);
 
   /* Text on Paper White fills, such as a hovered outline button */

@@ -408,14 +408,14 @@ class ParsedDocstring:
             match section.kind:
                 case griffe.DocstringSectionKind.raises:
                     if section.value:
-                        output.write('<PyParameters title="Raises" defaultOpen={false}>\n')
+                        output.write('<PyParameters title="Raises" defaultOpen={false} showType={false}>\n')
                         for i, item in enumerate(section.value):
                             raw_name = str(item.annotation or '').strip('`')
                             name = html.escape(self._linker.resolve_bauplan_refs(raw_name))
                             description = html.escape(item.description or '')
                             is_odd = i % 2 == 1
                             output.write(
-                                f'<PyParameter name="{name}" annotation="" default="" description="{description}" showBadge={{false}} isOdd={{{str(is_odd).lower()}}}/>\n'
+                                f'<PyParameter name="{name}" annotation="" default="" description="{description}" showBadge={{false}} showType={{false}} isOdd={{{str(is_odd).lower()}}}/>\n'
                             )
                         output.write('</PyParameters>\n\n')
 

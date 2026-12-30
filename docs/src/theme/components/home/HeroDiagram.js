@@ -99,7 +99,7 @@ const R = 10;
 const MAIN_Y = 114;
 const PIPE_Y = 55;
 const COMMIT1 = { x: 60, y: 92, w: 80, h: 100 };
-const COMMIT2 = { x: 432, y: 92, w: 80, h: 100 };
+const COMMIT2 = { x: 432, y: 74, w: 80, h: 136 };
 const NEW = { x: 252, y: 28, w: 70, h: 54 };
 // The agent's dot sits on main just before the fork, since the agent creates
 // the branch; the merge mirrors it just before commit 2
@@ -107,7 +107,7 @@ const FORK_X = COMMIT1.x + COMMIT1.w + 30;
 const AGENT_X = FORK_X - 12;
 const JOIN_X = COMMIT2.x - 30;
 const MERGE_X = JOIN_X + 12;
-const LOOP_Y = 214;
+const LOOP_Y = 232;
 
 const branchPath = `M${AGENT_X} ${MAIN_Y}
   H${FORK_X}
@@ -131,8 +131,8 @@ const loopPath = `M${COMMIT2.x + 40} ${COMMIT2.y + COMMIT2.h}
 
 const ZONES = [
   { id: "branch", hotspot: { x: NEW.x + NEW.w / 2, y: PIPE_Y }, box: { x: 146, y: 2, width: 280, height: 86 }, text: BRANCH_TEXT },
-  { id: "merge", hotspot: { x: COMMIT2.x + COMMIT2.w / 2, y: COMMIT2.y + 52 }, box: { x: 400, y: 2, width: 120, height: 196 }, text: MERGE_TEXT },
-  { id: "rollback", hotspot: { x: 180, y: LOOP_Y }, box: { x: 90, y: 198, width: 400, height: 30 }, text: ROLLBACK_TEXT },
+  { id: "merge", hotspot: { x: COMMIT2.x + COMMIT2.w / 2, y: COMMIT2.y + COMMIT2.h / 2 }, box: { x: 400, y: 2, width: 120, height: 212 }, text: MERGE_TEXT },
+  { id: "rollback", hotspot: { x: 180, y: LOOP_Y }, box: { x: 90, y: 214, width: 400, height: 34 }, text: ROLLBACK_TEXT },
 ];
 
 const Tooltip = ({ text }) => (
@@ -233,7 +233,7 @@ export const HeroDiagram = () => {
       aria-label={`${SUMMARY} Learn how Git for Data works.`}
       className="hd group relative block hover:no-underline"
     >
-      <svg viewBox="0 4 520 228" className="block w-full h-auto" aria-hidden="true">
+      <svg viewBox="0 4 520 246" className="block w-full h-auto" aria-hidden="true">
         <style>{STYLES}</style>
 
         <g {...part("main")}>
@@ -297,9 +297,10 @@ export const HeroDiagram = () => {
           </LineLabel>
           <Container box={COMMIT2} label="COMMIT 2" fill={p.merged.fill} edge={p.merged.edge} text={p.merged.text}>
             {mainCard(COMMIT2.x + 7, COMMIT2.y + 22, "Table 01")}
+            {mainCard(COMMIT2.x + 7, COMMIT2.y + 58, "Table 02")}
             <Card
               x={COMMIT2.x + 7}
-              y={COMMIT2.y + 58}
+              y={COMMIT2.y + 94}
               w={66}
               label="Table 03"
               fill={p.mergedNew.card}
@@ -313,7 +314,7 @@ export const HeroDiagram = () => {
         <g {...part("rollback")}>
           <path d={loopPath} stroke={p.line.loop} strokeWidth={1} strokeDasharray="3 3" fill="none" />
           <path d={`M${COMMIT1.x + 40} ${COMMIT1.y + COMMIT1.h + 3}l-3.5 6h7z`} fill={p.line.loop} />
-          <LineLabel x={(COMMIT1.x + COMMIT2.x) / 2 + 40} y={227} anchor="middle">
+          <LineLabel x={(COMMIT1.x + COMMIT2.x) / 2 + 40} y={LOOP_Y + 13} anchor="middle">
             roll back
           </LineLabel>
         </g>
