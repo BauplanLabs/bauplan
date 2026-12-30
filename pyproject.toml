@@ -56,7 +56,7 @@ Changelog = "https://github.com/BauplanLabs/bauplan/blob/main/CHANGELOG.md"
 [dependency-groups]
 dev = [
     "griffe~=2.2.0",
-    "pyarrow~=25.0.1",
+    "pyarrow>=25.0.1,<26.1.0",
     "pyarrow-stubs~=20.0.0.20260819",
     "pytest~=9.1.1",
     "gitlint-core",
