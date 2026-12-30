@@ -109,8 +109,8 @@ export function PyTypeAlias(props) {
   );
 }
 
-// A titled, collapsible table of parameters or attributes.
-function CollapsibleSection({ title, defaultOpen = true, children }) {
+// A titled, collapsible table of parameters, attributes or exceptions.
+function CollapsibleSection({ title, defaultOpen = true, showType = true, children }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
     <div className="py-section">
@@ -122,7 +122,7 @@ function CollapsibleSection({ title, defaultOpen = true, children }) {
         <thead>
           <tr>
             <th>Name</th>
-            <th>Type</th>
+            {showType && <th>Type</th>}
             <th>Description</th>
           </tr>
         </thead>
@@ -132,15 +132,15 @@ function CollapsibleSection({ title, defaultOpen = true, children }) {
   );
 }
 
-export function PyParameters({ children, title = "Parameters", defaultOpen = false }) {
+export function PyParameters({ children, title = "Parameters", defaultOpen = false, showType = true }) {
   return (
-    <CollapsibleSection title={title} defaultOpen={defaultOpen}>
+    <CollapsibleSection title={title} defaultOpen={defaultOpen} showType={showType}>
       {children}
     </CollapsibleSection>
   );
 }
 
-export function PyParameter({ name, annotation, default: defaultValue, description, showBadge = true }) {
+export function PyParameter({ name, annotation, default: defaultValue, description, showBadge = true, showType = true }) {
   const isRequired = !defaultValue || defaultValue === '';
 
   return (
@@ -153,9 +153,11 @@ export function PyParameter({ name, annotation, default: defaultValue, descripti
           </span>
         )}
       </td>
-      <td className="py-table__type">
-        {annotation && <Markdown inline>{annotation}</Markdown>}
-      </td>
+      {showType && (
+        <td className="py-table__type">
+          {annotation && <Markdown inline>{annotation}</Markdown>}
+        </td>
+      )}
       <td>
         {description && <Markdown inline>{description}</Markdown>}
         {!isRequired && defaultValue && defaultValue !== 'None' && (
