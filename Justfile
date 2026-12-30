@@ -1,7 +1,7 @@
 lint:
     uv run ruff check
     uv run ruff format --diff
-    uv run ty check python/
+    uv run ty check python/ bauplan-expectations/
     buf lint
     cargo fmt --all -- --check
     cargo clippy -- -Dwarnings

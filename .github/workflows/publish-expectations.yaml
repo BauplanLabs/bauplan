@@ -1,52 +1,41 @@
-name: Publish expectations
-
-# Builds the pure-Python `bauplan-expectations` package and publishes it to PyPI.
-#
-# Called by release.yaml once a `bauplan-expectations-v*` release is created; run it
-# by hand only to retry a failed publish.
-#
-# NB: If you rename this workflow, it will break PyPI trusted publishing.
+name: Build and publish expectations
 
 on:
   workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. bauplan-expectations-v0.1.0)"
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: publish-expectations-${{ github.ref }}
+  group: publish-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    name: Build and publish
+    name: Publish
     runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'BauplanLabs' }}
     environment: release
     permissions:
-      contents: read # Clone repo at the selected branch
+      contents: read # Clone repo at release tag
       id-token: write # Trusted publishing to PyPI
     steps:
       - uses: actions/checkout@v6.0.2
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - uses: jdx/mise-action@v4.0.1
-        with:
-          cache: false
 
       - name: Build wheel
-        run: |
-          uv build \
-            --wheel \
-            --package bauplan-expectations \
-            --clear \
-            --out-dir dist/bauplan-expectations
+        run: uv build --wheel --package bauplan-expectations --clear --out-dir dist
 
-      # --check-url makes a re-run idempotent: files already on the index are
-      # skipped instead of failing the job.
-      - name: Publish to PyPI
-        run: |
-          uv publish \
-            --trusted-publishing always \
-            --check-url https://pypi.org/simple/ \
-            'dist/bauplan-expectations/*.whl'
+      - name: Publish wheel to PyPI
+        run: uv publish --trusted-publishing always 'dist/*.whl'
