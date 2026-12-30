@@ -125,9 +125,8 @@ export default {
     ],
   },
   themeConfig: {
-    // SEO: add `image: "img/social-card.png"` here once a 1200x630 social card
-    // exists - it drives og:image + twitter:image. twitter:card (summary_large_image)
-    // is emitted by the theme automatically.
+    // Preview image for shared links (og:image and twitter:image)
+    image: "img/social-card.png",
     metadata: [
       {
         name: "keywords",
