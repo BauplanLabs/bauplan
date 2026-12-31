@@ -102,6 +102,35 @@ fn external_parquet_timestamp_ms() {
 }
 
 #[test]
+fn external_parquet_uint32() {
+    let branch = test_branch("externaluint32");
+
+    bauplan()
+        .args([
+            "table",
+            "create-external",
+            "external_uint32",
+            "--branch",
+            &branch.name,
+            "--search-pattern",
+            "s3://bpln-e2e-test-tables/test_tables/external_uint32/*.parquet",
+        ])
+        .assert()
+        .success();
+
+    bauplan()
+        .args([
+            "query",
+            "--ref",
+            &branch.name,
+            "SELECT MAX(n) AS n FROM external_uint32",
+        ])
+        .assert()
+        .success()
+        .stdout(lines(&["n", "4000000000"]));
+}
+
+#[test]
 fn get_json_output() {
     bauplan()
         .args(["-O", "json", "table", "get", "bauplan.taxi_fhvhv"])
