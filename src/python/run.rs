@@ -1,458 +1,285 @@
 //! Run operations.
 
-#![allow(unused_imports)]
-
 pub(crate) mod state;
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::time;
+use std::{collections::BTreeMap, path::PathBuf};
 
-use anyhow::bail;
-use chrono::{TimeZone, Utc};
-use commanderpb::runner_event::Event as RunnerEvent;
-use futures::TryStreamExt;
-use tracing::{debug, error, info, trace};
+use bauplan_api::job::{JobRequest, ParameterValue, RunSpec};
+use bauplan_api::model::{CatalogContext, CommitOptions};
+use pyo3::{
+    exceptions::{PyTypeError, PyValueError},
+    prelude::*,
+    types::{IntoPyDict, PyBool, PyFloat, PyInt, PyString},
+};
 
 use super::Client;
-use super::refs::RefArg;
-use crate::grpc::{self, generated as commanderpb, job::empty_parameter_value};
-use crate::project::{ParameterType, ParameterValue, ProjectFile};
-use crate::python::job::JobLogEvent;
-use crate::python::namespace::NamespaceArg;
-use crate::python::{job_err, rt};
-use gethostname::gethostname;
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
-use rsa::RsaPublicKey;
+use super::exceptions::{BauplanError, api_error};
+use super::job::{PyJobCheck, PyJobWithTasks, check_interrupt, completed_job};
+use crate::project::ProjectFile;
+use crate::run::{self, LogLine};
 
-use self::state::{RunExecutionContext, RunState};
-
-pub(crate) fn job_status_strings(result: Result<(), grpc::JobError>) -> (String, Option<String>) {
-    match result {
-        Ok(()) => ("SUCCESS".to_owned(), None),
-        Err(e) => (e.status_str().to_owned(), Some(e.to_string())),
-    }
-}
-
-impl Client {
-    pub(crate) async fn monitor_job(
-        &self,
-        job_id: &str,
-        timeout: time::Duration,
-        mut on_event: impl FnMut(RunnerEvent),
-    ) -> PyResult<Result<(), grpc::JobError>> {
-        let mut grpc = self.grpc.clone();
-        info!(job_id, "running job");
-
-        let mut req = tonic::Request::new(grpc::generated::SubscribeLogsRequest {
-            job_id: job_id.to_owned(),
-        });
-        req.set_timeout(timeout);
-
-        let mut stream_client = grpc.clone();
-        let stream = stream_client.monitor_job(req, self.longbow_endpoint.clone());
-        futures::pin_mut!(stream);
-
-        loop {
-            let event = match stream.try_next().await {
-                Ok(Some(ev)) => ev,
-                Ok(None) => {
-                    return Ok(Err(grpc::JobError::Failed(
-                        Default::default(),
-                        "stream ended without completion".to_owned(),
-                    )));
-                }
-                Err(e)
-                    if e.code() == tonic::Code::Cancelled
-                        || e.code() == tonic::Code::DeadlineExceeded =>
-                {
-                    error!(job_id, "timeout reached, cancelling job");
-                    let cancel_req = commanderpb::CancelJobRequest {
-                        job_id: Some(commanderpb::JobId {
-                            id: job_id.to_owned(),
-                            ..Default::default()
-                        }),
-                    };
-
-                    match grpc.cancel(cancel_req).await {
-                        Ok(()) => (),
-                        Err(grpc::CancelJobError::Transport(s))
-                            if s.code() == tonic::Code::FailedPrecondition =>
-                        {
-                            debug!(job_id, "job already finished");
-                        }
-                        Err(e) => return Err(job_err(format!("failed to cancel job: {e}"))),
-                    }
-                    return Err(job_err("client timed out"));
-                }
-                Err(e) => return Err(job_err(e)),
-            };
-
-            trace!(job_id, ?event, "received runner event");
-
-            if let RunnerEvent::JobCompletion(ev) = event {
-                return Ok(grpc::interpret_outcome(ev.outcome).map(|_| ()));
-            }
-
-            on_event(event);
-        }
-    }
-
-    pub(crate) async fn monitor_run(
-        &self,
-        timeout: time::Duration,
-        state: &mut RunState,
-    ) -> PyResult<()> {
-        let job_id = state.job_id.clone().unwrap_or_default();
-
-        let status = self
-            .monitor_job(&job_id, timeout, |event| match event {
-                RunnerEvent::TaskStart(ev) => {
-                    if let Some(ts) = ev.timestamp
-                        && let Some(dt) = Utc.timestamp_opt(ts.seconds, ts.nanos as u32).single()
-                    {
-                        state.tasks_started.insert(ev.task_id, dt);
-                    }
-                }
-                RunnerEvent::TaskCompletion(ev) => {
-                    if let Some(ts) = ev.timestamp
-                        && let Some(dt) = Utc.timestamp_opt(ts.seconds, ts.nanos as u32).single()
-                    {
-                        state.tasks_stopped.insert(ev.task_id, dt);
-                    }
-                }
-                RunnerEvent::RuntimeUserLog(ev)
-                    if ev.r#type() == commanderpb::runtime_log_event::LogType::User =>
-                {
-                    if let Ok(log) = JobLogEvent::try_from(ev) {
-                        state.user_logs.push(log);
-                    }
-                }
-                _ => (),
-            })
-            .await?;
-
-        state.ended_at_ns = Some(Utc::now().timestamp_nanos_opt().unwrap());
-        let (job_status, error) = job_status_strings(status);
-        state.job_status = Some(job_status);
-        state.error = error;
-
-        Ok(())
-    }
-
-    pub(crate) fn job_timeout(
-        &self,
-        client_timeout: Option<u64>,
-        default_secs: u64,
-    ) -> time::Duration {
-        if let Some(v) = client_timeout
-            && v > 0
-        {
-            time::Duration::from_secs(v)
+fn parameter_values(
+    py: Python<'_>,
+    parameters: Option<BTreeMap<String, Py<PyAny>>>,
+) -> PyResult<BTreeMap<String, ParameterValue>> {
+    let mut values = BTreeMap::new();
+    for (name, value) in parameters.unwrap_or_default() {
+        let value = value.bind(py);
+        let value = if value.is_instance_of::<PyBool>() {
+            ParameterValue::Bool(value.extract()?)
+        } else if value.is_instance_of::<PyInt>() {
+            ParameterValue::Int(value.extract()?)
+        } else if value.is_instance_of::<PyFloat>() {
+            ParameterValue::Float(value.extract()?)
+        } else if value.is_instance_of::<PyString>() {
+            ParameterValue::String(value.extract()?)
         } else {
-            time::Duration::from_secs(default_secs)
-        }
+            return Err(PyTypeError::new_err(format!(
+                "expected str, int, float or bool for parameter {name:?}"
+            )));
+        };
+        values.insert(name, value);
     }
-
-    pub(crate) fn job_request_common(
-        &self,
-        priority: Option<u32>,
-        args: HashMap<String, String>,
-        timeout: time::Duration,
-    ) -> PyResult<commanderpb::JobRequestCommon> {
-        if let Some(p) = priority
-            && !(1..=10).contains(&p)
-        {
-            return Err(PyValueError::new_err("priority must be between 1 and 10"));
-        }
-
-        let hostname = gethostname().to_string_lossy().into_owned();
-
-        let mut merged_args = self.profile.args.clone();
-        merged_args.extend(args);
-
-        Ok(commanderpb::JobRequestCommon {
-            module_version: env!("CARGO_PKG_VERSION").to_owned(),
-            hostname,
-            args: merged_args,
-            debug: 0,
-            priority: priority.map(|p| p as _),
-            timeout: Some(
-                timeout
-                    .try_into()
-                    .map_err(|_| PyValueError::new_err("invalid timeout"))?,
-            ),
-        })
-    }
+    Ok(values)
 }
 
-#[derive(FromPyObject)]
-enum RawParameterValue {
-    Bool(bool),
-    Int(i64),
-    Float(f64),
-    Str(String),
+fn project_error(err: impl Into<anyhow::Error>) -> PyErr {
+    BauplanError::new_err(format!("{:#}", err.into()))
 }
 
-impl From<RawParameterValue> for ParameterValue {
-    fn from(value: RawParameterValue) -> Self {
-        match value {
-            RawParameterValue::Bool(b) => ParameterValue::Bool(b),
-            RawParameterValue::Int(i) => ParameterValue::Int(i),
-            RawParameterValue::Float(f) => ParameterValue::Float(f),
-            RawParameterValue::Str(s) => ParameterValue::Str(s),
-        }
+fn write_log(
+    py: Python<'_>,
+    logger: Option<&Py<PyAny>>,
+    id: &str,
+    line: LogLine<'_>,
+) -> PyResult<()> {
+    let (stream, text) = match line {
+        LogLine::Stdout(s) => ("stdout", s),
+        LogLine::Stderr(s) => ("stderr", s),
+    };
+    if let Some(logger) = logger {
+        let extra = [("task_id", id), ("stream", stream)].into_py_dict(py)?;
+        let kwargs = [("extra", extra)].into_py_dict(py)?;
+        let text = text.trim_end_matches(['\r', '\n']);
+        logger.call_method(py, "info", (text,), Some(&kwargs))?;
+    } else {
+        let out = py.import("sys")?.getattr(stream)?;
+        out.call_method1("write", (text,))?;
+        out.call_method0("flush")?;
     }
-}
-
-impl RawParameterValue {
-    fn type_str(&self) -> &'static str {
-        match self {
-            RawParameterValue::Bool(_) => "bool",
-            RawParameterValue::Int(_) => "int",
-            RawParameterValue::Float(_) => "float",
-            RawParameterValue::Str(_) => "str",
-        }
-    }
+    Ok(())
 }
 
 #[pymethods]
 impl Client {
-    /// Run a Bauplan project and return the state of the run. This is the equivalent of
-    /// running through the CLI the `bauplan run` command.
+    /// Check a project for errors and warnings without running it.
+    ///
+    /// ```python
+    /// #! client = bauplan.Client()
+    /// result = client.check("./etl_pipelines/daily_sales", ref="username.dev_branch")
+    /// print(result.diagnostics)
+    /// ```
+    ///
+    /// Parameters:
+    ///     project_dir: The directory containing `bauplan_project.yml` or `bauplan_project.yaml`.
+    ///     ref: The ref, a branch, a tag or a commit hash.
+    ///     namespace: The namespace for unqualified table names. Defaults to `bauplan`.
+    ///     parameters: Parameters for SQL and Python models.
+    /// Returns:
+    ///     A `bauplan.schema.JobCheck` with any errors, warnings and tips from the planner.
+    ///
+    /// Raises:
+    ///     `bauplan.exceptions.RefNotFoundError`: if the ref does not exist.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot check the project.
+    ///     `bauplan.exceptions.CatalogNotFoundError`: if the catalog does not exist.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of every error above, also raised when we can't read the project, create its snapshot or communicate with the server.
+    #[pyo3(signature = (
+        project_dir: "str",
+        r#ref: "str",
+        *,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
+    ) -> "JobCheck")]
+    fn check(
+        &self,
+        py: Python<'_>,
+        project_dir: PathBuf,
+        r#ref: String,
+        namespace: Option<String>,
+        parameters: Option<BTreeMap<String, Py<PyAny>>>,
+    ) -> PyResult<PyJobCheck> {
+        let context = CatalogContext {
+            catalog: self.profile.catalog.clone(),
+            r#ref,
+            namespace,
+        };
+        let request = run::check_request(context, parameter_values(py, parameters)?);
+        py.detach(|| {
+            let project = ProjectFile::from_dir(project_dir).map_err(project_error)?;
+            let (boundary, parts) = run::body(&project, request).map_err(project_error)?;
+            Python::attach(|py| py.check_signals())?;
+            let check = self.jobs().check_run_job(&boundary, parts);
+            Python::attach(|py| py.check_signals())?;
+            Ok(check.map_err(api_error)?.into())
+        })
+    }
+
+    /// Run a Bauplan project and return the job and its tasks.
+    ///
+    /// With `detach=True` (the default), this returns as soon as the server accepts
+    /// the run. Use `Client.wait_for_job` to wait without streaming logs.
+    ///
+    /// With `detach=False`, the client waits for the run and streams task output
+    /// to `sys.stdout` and `sys.stderr`. If a stream is unavailable, the client
+    /// still waits for the job. Ctrl-C asks the server to cancel the run.
+    /// Both `JobFailedError` and `JobCancelledError` include the job in `exc.job`.
     ///
     /// ## Examples
     ///
     /// ```python
     /// #! client = bauplan.Client()
-    /// # Run a daily sales pipeline on a dev branch, and if successful and data is good, merge to main
-    /// run_state = client.run(
-    ///     project_dir='./etl_pipelines/daily_sales',
+    /// job = client.run(
+    ///     project_dir="./etl_pipelines/daily_sales",
     ///     ref="username.dev_branch",
-    ///     namespace='sales_analytics',
+    ///     namespace="sales_analytics",
+    ///     detach=False,
     /// )
-    ///
-    /// if str(run_state.job_status).lower() != "success":
-    ///     raise RuntimeError(f"{run_state.job_id} failed: {run_state.job_status} - {run_state.error}")
+    /// print(job.status)
     /// ```
     ///
     /// Parameters:
-    ///     project_dir: The directory of the project (where the `bauplan_project.yml` or `bauplan_project.yaml` file is located).
-    ///     ref: The ref, branch name or tag name from which to run the project.
-    ///     namespace: The Namespace to run the job in. If not set, the job will be run in the default namespace.
-    ///     parameters: Parameters for templating into SQL or Python models.
-    ///     cache: Whether to enable caching for the run. Defaults to True. Set to False to disable caching.
-    ///     transaction: Whether to enable transaction mode for the run. Defaults to True. Set to False to disable transaction mode.
-    ///     dry_run: Whether to enable or disable dry-run mode for the run; models are not materialized.
-    ///     strict: Whether failing expectations fail the run. Defaults to True. Set to False to disable strict mode.
-    ///     preview: Whether to enable or disable preview mode for the run.
-    ///     args: Additional arguments (optional).
-    ///     priority: Optional job priority (1-10, where 10 is highest priority).
-    ///     client_timeout: seconds to timeout; this also cancels the remote job execution. Defaults to 3600 seconds.
-    ///     detach: Whether to detach the run and return immediately instead of blocking on log streaming.
+    ///     project_dir: The directory containing `bauplan_project.yml` or `bauplan_project.yaml`.
+    ///     ref: The branch to run the project on.
+    ///     namespace: The namespace to run the project in. Defaults to `bauplan`.
+    ///     parameters: Parameters for SQL and Python models.
+    ///     cache: Whether to reuse cached task outputs.
+    ///     dry_run: Whether to run the project without materializing models.
+    ///     skip_expectations: Whether to run the project without executing expectations.
+    ///     preview: Whether to include a preview of intermediate results in the task logs. Use `detach=False` to see it live.
+    ///     detach: Whether to return immediately after submission. Defaults to `True`.
+    ///     logger: With `detach=False`, send both stdout and stderr to `logger.info`
+    ///         instead of `sys.stdout` and `sys.stderr`. Each record includes
+    ///         `task_id` and `stream` (`stdout` or `stderr`).
+    ///     commit_message: Optional, the commit message. Without it, the server writes one for the operation.
+    ///     expected_head: Optional, require this commit hash at submission and when merging the run.
+    ///     priority: The job priority, from 1 to 10, where 10 is the highest. Defaults to `5`.
+    ///     timeout_seconds: How long the run may take, in seconds. Defaults to `3600`. Set to `None` for no deadline.
     /// Returns:
-    ///     `bauplan.state.RunState`: The state of the run.
+    ///     A `bauplan.schema.JobWithTasks` object.
+    ///
+    /// Raises:
+    ///     `ValueError`: if `logger` is set with `detach=True`.
+    ///     `bauplan.exceptions.PlanningFailedError`: if planning fails.
+    ///     `bauplan.exceptions.JobFailedError`: if the run fails with `detach=False`.
+    ///     `bauplan.exceptions.JobCancelledError`: if the run is cancelled with `detach=False`.
+    ///     `bauplan.exceptions.RefNotFoundError`: if the branch does not exist.
+    ///     `bauplan.exceptions.NotABranchError`: if the ref is not a branch.
+    ///     `bauplan.exceptions.BranchHeadChangedError`: if the branch does not point to `expected_head` at submission.
+    ///     `bauplan.exceptions.BadRequestError`: if the request is invalid.
+    ///     `bauplan.exceptions.ForbiddenError`: if the user cannot run the project.
+    ///     `bauplan.exceptions.CatalogNotFoundError`: if the catalog does not exist.
+    ///     `bauplan.exceptions.UnauthorizedError`: if the user's credentials are invalid.
+    ///     `bauplan.exceptions.BauplanError`: the base of the Bauplan exceptions above, also raised when we can't read the project, create its snapshot or communicate with the server.
     #[pyo3(signature = (
         project_dir: "str",
+        r#ref: "str",
         *,
-        r#ref: "str | Ref | None" = None,
-        namespace: "str | Namespace | None" = None,
-        parameters: "dict[str, str | int | float | bool | None] | None" = None,
+        namespace: "str | None" = None,
+        parameters: "dict[str, str | int | float | bool] | None" = None,
         cache: "bool" = true,
-        transaction: "bool" = true,
-        dry_run: "bool | None" = None,
-        strict: "bool" = true,
-        preview: "str | None" = None,
-        args: "dict[str, str] | None" = None,
-        priority: "int | None" = None,
-        client_timeout: "int | None" = None,
-        detach: "bool" = false,
-    ) -> "RunState")]
+        dry_run: "bool" = false,
+        skip_expectations: "bool" = false,
+        preview: "bool" = false,
+        detach: "bool" = true,
+        logger: "logging.Logger | None" = None,
+        commit_message: "str | None" = None,
+        expected_head: "str | None" = None,
+        priority: "int" = 5,
+        timeout_seconds: "int | None" = 3600,
+    ) -> "JobWithTasks")]
     #[allow(clippy::too_many_arguments)]
     fn run(
         &self,
         py: Python<'_>,
         project_dir: PathBuf,
-        r#ref: Option<RefArg>,
-        namespace: Option<NamespaceArg>,
-        parameters: Option<HashMap<String, Option<RawParameterValue>>>,
+        r#ref: String,
+        namespace: Option<String>,
+        parameters: Option<BTreeMap<String, Py<PyAny>>>,
         cache: bool,
-        transaction: bool,
-        dry_run: Option<bool>,
-        strict: bool,
-        preview: Option<&str>,
-        args: Option<HashMap<String, String>>,
-        priority: Option<u32>,
-        client_timeout: Option<u64>,
+        dry_run: bool,
+        skip_expectations: bool,
+        preview: bool,
         detach: bool,
-    ) -> PyResult<RunState> {
-        let timeout = self.job_timeout(client_timeout, 3600);
-        let common = self.job_request_common(priority, args.unwrap_or_default(), timeout)?;
-        let cache = if cache { "on" } else { "off" };
-        let transaction = if transaction { "on" } else { "off" };
-        let strict = if strict { "on" } else { "off" };
-
-        let dry_run = match dry_run {
-            Some(true) => commanderpb::JobRequestOptionalBool::True,
-            Some(false) => commanderpb::JobRequestOptionalBool::False,
-            None => commanderpb::JobRequestOptionalBool::Unspecified,
-        };
-
-        let project_dir = Path::new(&project_dir);
-        let project = ProjectFile::from_dir(project_dir).map_err(job_err)?;
-        let zip_file = project.create_code_snapshot().map_err(job_err)?;
-
-        let parameters = super::detach(
-            py,
-            resolve_job_parameters(
-                &mut self.grpc.clone(),
-                &project,
-                parameters.unwrap_or_default(),
-            ),
-        )?;
-
-        let req = commanderpb::CodeSnapshotRunRequest {
-            job_request_common: Some(common),
-            zip_file,
-            r#ref: r#ref.map(|a| a.0),
-            namespace: namespace.map(|a| a.0),
-            dry_run: dry_run.into(),
-            transaction: transaction.to_owned(),
-            strict: strict.to_owned(),
-            cache: cache.to_owned(),
-            preview: preview.unwrap_or_default().to_owned(),
-            project_id: project.project.id.as_hyphenated().to_string(),
-            project_name: project.project.name.clone().unwrap_or_default(),
-            parameters,
-            ..Default::default()
-        };
-
-        let mut client = self.grpc.clone();
-        let state = super::detach(py, async {
-            let resp = client
-                .code_snapshot_run(req)
-                .await
-                .map_err(job_err)?
-                .into_inner();
-
-            let Some(commanderpb::JobResponseCommon { job_id, .. }) = resp.job_response_common
-            else {
-                return Err(job_err("response missing job ID"));
-            };
-
-            let ctx = RunExecutionContext {
-                snapshot_id: resp.snapshot_id,
-                snapshot_uri: resp.snapshot_uri,
-                project_dir: project_dir.display().to_string(),
-                r#ref: resp.r#ref,
-                namespace: resp.namespace,
-                dry_run: resp.dry_run,
-                transaction: resp.transaction == "on",
-                strict: resp.strict == "on",
-                cache: resp.cache == "on",
-                preview: resp.preview,
-                debug: false,
-                detach,
-            };
-
-            let mut state = RunState {
-                job_id: Some(job_id),
-                ctx,
-                user_logs: Vec::new(),
-                tasks_started: HashMap::new(),
-                tasks_stopped: HashMap::new(),
-                job_status: None,
-                started_at_ns: Utc::now().timestamp_nanos_opt().unwrap_or(0),
-                ended_at_ns: None,
-                error: None,
-            };
-
+        logger: Option<Py<PyAny>>,
+        commit_message: Option<String>,
+        expected_head: Option<String>,
+        priority: u8,
+        timeout_seconds: Option<u32>,
+    ) -> PyResult<Py<PyJobWithTasks>> {
+        if let Some(logger) = &logger {
             if detach {
-                return Ok(state);
+                return Err(PyValueError::new_err("logger requires detach=False"));
             }
-
-            // Run the job until we get a completion. A job error is not an
-            // Err here.
-            match self.monitor_run(timeout, &mut state).await {
-                Ok(()) => Ok(state),
-                Err(e) => Err(e),
+            if !logger
+                .bind(py)
+                .is_instance(&py.import("logging")?.getattr("Logger")?)?
+            {
+                return Err(PyTypeError::new_err("logger must be a logging.Logger"));
             }
-        })?;
-
-        Ok(state)
-    }
-}
-
-async fn resolve_job_parameters(
-    grpc: &mut grpc::Client,
-    project: &ProjectFile,
-    mut parameters: HashMap<String, Option<RawParameterValue>>,
-) -> PyResult<Vec<commanderpb::Parameter>> {
-    for name in parameters.keys() {
-        if !project.parameters.contains_key(name) {
-            return Err(PyValueError::new_err(format!(
-                "unknown parameter: {:?}",
-                name
-            )));
         }
-    }
-
-    // If any of the params are a secret, we need to fetch the org-wide public
-    // key from commander. This is used to cache the result, in case multiple
-    // parameters are secrets.
-    let mut key_cache: Option<(String, RsaPublicKey)> = None;
-
-    let mut resolved = Vec::with_capacity(project.parameters.len());
-    for (name, param) in &project.parameters {
-        if let Some(Some(raw_value)) = parameters.remove(name) {
-            let parsed = if param.param_type == ParameterType::Secret {
-                let RawParameterValue::Str(value) = raw_value else {
-                    return Err(PyValueError::new_err(format!(
-                        "Expected string value for parameter '{}', got {:?}",
-                        name,
-                        raw_value.type_str()
-                    )));
-                };
-
-                let (key_name, key) = if let Some((key_name, key)) = &key_cache {
-                    (key_name.clone(), key)
-                } else {
-                    let (key_name, key) = grpc
-                        .org_default_public_key(commanderpb::GetBauplanInfoRequest::default())
-                        .await
-                        .map_err(job_err)?;
-                    let (_, key) = key_cache.insert((key_name.clone(), key));
-
-                    (key_name, &*key)
-                };
-
-                ParameterValue::encrypt_secret(key_name, key, project.project.id, value)
-                    .map_err(job_err)?
-            } else {
-                raw_value.into()
+        let request = JobRequest {
+            spec: RunSpec {
+                context: CatalogContext {
+                    catalog: self.profile.catalog.clone(),
+                    r#ref,
+                    namespace,
+                },
+                parameters: parameter_values(py, parameters)?,
+                cache,
+                dry_run,
+                skip_expectations,
+                preview,
+                live: !detach,
+                commit: CommitOptions {
+                    message: commit_message,
+                    expected_head,
+                },
+            },
+            priority,
+            timeout_seconds,
+        };
+        let job = py.detach(|| {
+            let project = ProjectFile::from_dir(project_dir).map_err(project_error)?;
+            let (boundary, parts) = run::body(&project, request).map_err(project_error)?;
+            let client = self.jobs();
+            Python::attach(|py| py.check_signals())?;
+            let mut job = match client.create_run_job(&boundary, parts) {
+                Ok(job) => job,
+                Err(err) => {
+                    check_interrupt(&client, None)?;
+                    return Err(api_error(err));
+                }
             };
-
-            resolved.push(commanderpb::Parameter {
-                name: name.clone(),
-                value: Some(parsed.into()),
-            });
-        } else if let Some(default_value) = param.eval_default().map_err(job_err)? {
-            resolved.push(commanderpb::Parameter {
-                name: name.clone(),
-                value: Some(default_value.into()),
-            });
-        } else if param.required {
-            return Err(PyValueError::new_err(format!(
-                "missing required parameter: {name:?}"
-            )));
-        } else {
-            resolved.push(commanderpb::Parameter {
-                name: name.clone(),
-                value: Some(empty_parameter_value(param)),
-            });
-        }
+            if detach {
+                check_interrupt(&client, Some(&job.job))?;
+                return Ok(job);
+            }
+            let result = run::poll(
+                &client,
+                &mut job,
+                |job| {
+                    check_interrupt(&client, Some(&job.job))?;
+                    Ok(())
+                },
+                move |id, line| {
+                    Python::attach(|py| write_log(py, logger.as_ref(), id, line))?;
+                    Ok(())
+                },
+            );
+            completed_job(job, result)
+        })?;
+        PyJobWithTasks::new(py, job)
     }
-
-    Ok(resolved)
 }

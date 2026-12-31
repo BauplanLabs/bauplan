@@ -1,4 +1,4 @@
-use predicates::str::contains;
+use serde_json::{Value, json};
 
 use crate::{cli::bauplan, lines};
 
@@ -98,16 +98,28 @@ fn subquery_optimized_scan() {
 
 #[test]
 fn with_results_json_output() {
-    bauplan()
+    let output = bauplan()
         .args([
-            "-O", "json",
+            "-O",
+            "json",
             "query",
             "--no-cache",
-            "SELECT PULocationID, COUNT(*) FROM taxi_fhvhv WHERE pickup_datetime >= '2023-01-01T00:00:00-05:00' AND pickup_datetime < '2023-01-01T01:00:00-05:00' GROUP BY 1 ORDER BY PULocationID",
+            "SELECT 1 AS id, CAST(NULL AS BIGINT) AS age",
         ])
         .assert()
-        .success()
-        .stdout(contains(r#""results":"#));
+        .success();
+
+    let query: Value = serde_json::from_slice(&output.get_output().stdout).unwrap();
+    assert!(query["job_id"].is_string());
+    assert!(query["base_commit"]["commit_hash"].is_string());
+    assert_eq!(
+        query["schema"]["fields"],
+        json!([
+            {"name": "id", "type": "int64", "nullable": false},
+            {"name": "age", "type": "int64", "nullable": true}
+        ])
+    );
+    assert_eq!(query["results"], json!([{"id": 1, "age": null}]));
 }
 
 #[test]

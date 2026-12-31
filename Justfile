@@ -2,7 +2,6 @@ lint:
     uv run ruff check
     uv run ruff format --diff
     uv run ty check python/
-    buf lint
     cargo fmt --all -- --check
     cargo clippy -- -Dwarnings
     cargo clippy -p bauplan-api -p bauplan-api-macros --all-targets -- -Dwarnings
@@ -29,6 +28,6 @@ lint:
     zizmor . --persona pedantic
 
 test:
-    cargo test --features _integration-tests -- --test-threads=4
+    cargo test -- --test-threads=4
     cargo test -p bauplan-api -p bauplan-api-macros --features bauplan-api/arrow
     uv run pytest -v

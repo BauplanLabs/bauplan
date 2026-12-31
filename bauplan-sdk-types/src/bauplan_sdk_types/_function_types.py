@@ -83,8 +83,6 @@ def expectation() -> Callable:
     import bauplan
     import pyarrow
 
-    from bauplan.standard_expectations import expect_column_no_nulls
-
     class AnomalySchema(bauplan.TableSchema):
         '''The columns of `join_dataset` this expectation reads.'''
 
@@ -112,7 +110,7 @@ def expectation() -> Callable:
         # use assertions to stop the pipeline in critical scenarios
         assert data.num_rows > 0
 
-        return expect_column_no_nulls(data, 'anomaly')
+        return data['anomaly'].null_count == 0
     ```
     """
 

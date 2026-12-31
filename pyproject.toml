@@ -44,6 +44,7 @@ classifiers = [
 ]
 dependencies = [
     "bauplan-sdk-types~=0.2.0",
+    "pyarrow>=15.0.0",
 ]
 
 [project.urls]

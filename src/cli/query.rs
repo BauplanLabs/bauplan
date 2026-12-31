@@ -1,20 +1,17 @@
-use std::{fmt::Write as _, io::Write, path::PathBuf, time};
+use std::{fmt::Write as _, io::Write, path::PathBuf};
 
-use crate::cli::{
-    Cli, KeyValue, Output, Priority, format_grpc_status, on_off,
-    run::{job_request_common, monitor_job_progress},
-    spinner::ProgressExt,
-};
-use anyhow::{Context as _, bail};
-use arrow::{
-    array::RecordBatch,
-    datatypes::Schema,
-    util::display::{ArrayFormatter, FormatOptions},
-};
-use bauplan::grpc::{self, generated as commanderpb};
-use bauplan_longbow::{BauplanPreset, iroh};
-use futures::{Stream, TryStreamExt};
+use anyhow::bail;
+use arrow::json::{ArrayWriter, WriterBuilder};
+use arrow::util::display::{ArrayFormatter, FormatOptions};
+use arrow_array::RecordBatchReader;
+use arrow_schema::ArrowError;
+use bauplan_api::arrow_schema::ArrowSchema;
+use bauplan_api::gropius::client::ClientError;
+use bauplan_api::job::{CreateQueryJobError, Job, JobDetails, JobRequest, QuerySpec};
+use bauplan_api::model::CatalogContext;
 use tabwriter::TabWriter;
+
+use crate::cli::{Cli, Output, Priority, api_error, job};
 
 #[derive(Debug, clap::Args)]
 #[command(after_long_help = crate::cli::CliExamples("
@@ -37,10 +34,10 @@ use tabwriter::TabWriter;
   bauplan query --no-trunc \"SELECT * FROM wide_table\"
 "))]
 pub(crate) struct QueryArgs {
-    /// SQL query. Column and table names are case-sensitive
+    /// SQL query in the DataFusion dialect. Column and table names are case-sensitive
     pub sql: Option<String>,
-    /// Ref or branch name to run query against [default: active branch]
-    #[arg(short, long)]
+    /// Branch, tag or full commit hash to run the query against [default: active branch]
+    #[arg(short, long, alias = "branch")]
     pub r#ref: Option<String>,
     /// Namespace to run the query in
     #[arg(short, long)]
@@ -51,8 +48,8 @@ pub(crate) struct QueryArgs {
     /// Disable caching.
     #[arg(long)]
     pub no_cache: bool,
-    /// Limit number of returned rows. (use --all-rows to disable this)
-    #[arg(long, default_value_t = 10)]
+    /// Maximum number of rows to return. Use --all-rows for no limit
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..))]
     pub max_rows: u64,
     /// Do not limit returned rows. Supersedes --max-rows
     #[arg(long)]
@@ -60,148 +57,66 @@ pub(crate) struct QueryArgs {
     /// Do not truncate output
     #[arg(long)]
     pub no_trunc: bool,
-    /// Extra arguments as key=value pairs (repeatable)
-    #[arg(short, long, action = clap::ArgAction::Append)]
-    pub arg: Vec<KeyValue>,
     /// Set the job priority (1-10, where 10 is highest priority)
-    #[arg(long)]
-    pub priority: Option<Priority>,
+    #[arg(long, default_value = "7")]
+    pub priority: Priority,
+    /// How long the job may take, in seconds
+    #[arg(
+        long,
+        default_value = "600",
+        default_value_if("no_timeout", "true", None)
+    )]
+    pub timeout_seconds: Option<u32>,
+    /// Run without a deadline
+    #[arg(long, conflicts_with = "timeout_seconds")]
+    pub no_timeout: bool,
 }
 
-pub(crate) async fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
-    let QueryArgs {
-        sql,
-        r#ref,
-        namespace,
-        file,
-        no_cache,
-        max_rows,
-        all_rows,
-        no_trunc,
-        arg,
-        priority,
-    } = args;
-
-    let timeout = cli.timeout.unwrap_or(time::Duration::from_secs(600));
-
-    let mut client = grpc::Client::new_lazy(&cli.profile, timeout)?;
-
-    let sql_query = match (sql, file) {
-        (None, Some(path)) => std::fs::read_to_string(&path)?,
-        (Some(s), None) => s,
-        _ => bail!("exactly one of either '--file' or inline SQL must be specified"),
+pub(crate) fn handle(cli: &Cli, args: QueryArgs) -> anyhow::Result<()> {
+    let sql = match (args.sql, args.file) {
+        (Some(sql), None) => sql,
+        (None, Some(path)) => std::fs::read_to_string(path)?,
+        _ => bail!("specify either inline SQL or --file"),
     };
-
-    let row_limit = if max_rows > 0 && !all_rows {
-        Some(max_rows)
-    } else {
-        None
+    let at_ref = args.r#ref.as_deref().unwrap_or(cli.active_branch());
+    let request = JobRequest {
+        spec: QuerySpec {
+            sql,
+            context: CatalogContext {
+                catalog: cli.profile.catalog.clone(),
+                r#ref: at_ref.to_owned(),
+                namespace: args.namespace,
+            },
+            cache: !args.no_cache,
+        },
+        priority: args.priority.0,
+        timeout_seconds: args.timeout_seconds,
     };
-
-    let job_request_common = job_request_common(cli, arg, priority, timeout)?;
-
-    let progress = cli.new_spinner().with_message("Planning query...");
-    progress.enable_steady_tick(time::Duration::from_millis(100));
-
-    let r#ref = r#ref.or_else(|| cli.profile.active_branch.clone());
-
-    let req = commanderpb::QueryRunRequest {
-        job_request_common: Some(job_request_common),
-        r#ref,
-        sql_query,
-        cache: on_off(!no_cache),
-        namespace,
-    };
-
-    let resp = match client.query_run(cli.traced(req)).await {
-        Ok(resp) => resp.into_inner(),
-        Err(e) => {
-            progress.finish_with_failed();
-            return Err(format_grpc_status(e));
+    let client = &cli.jobs();
+    let check_interrupt = job::interrupt_handler(client)?;
+    let job = match client.create_query_job(request) {
+        Ok(job) => job,
+        Err(ClientError::Api(err @ CreateQueryJobError::RefNotFound { .. })) => {
+            return Err(cli.with_active_branch_tip(at_ref, err));
+        }
+        Err(err) => {
+            if let ClientError::Api(CreateQueryJobError::PlanningFailed { diagnostics, .. }) = &err
+            {
+                job::print_diagnostics(diagnostics)?;
+            }
+            return Err(api_error(err));
         }
     };
-
-    let Some(commanderpb::JobResponseCommon { job_id, .. }) = resp.job_response_common else {
-        bail!("response missing job ID");
-    };
-
-    progress.set_message("Executing query...");
-
-    let ctrl_c = tokio::signal::ctrl_c();
-    futures::pin_mut!(ctrl_c);
-
-    monitor_job_progress(
-        cli,
-        &mut client,
-        job_id.clone(),
-        "query",
-        progress.clone(),
-        &mut ctrl_c,
-        |_| (),
-    )
-    .await?;
-
-    progress.set_message("Fetching results...");
-
-    let Some(artifact) = &resp.result_artifact else {
-        bail!("Query completed, but no results available");
-    };
-
-    let (endpoint, schema, batches) = fetch_results(artifact, timeout, row_limit).await?;
-    futures::pin_mut!(batches);
-
-    progress.finish_with_done();
+    let limit = (!args.all_rows).then_some(args.max_rows);
+    let (job, batches) = bauplan::query::results(client, job, limit, check_interrupt)?;
+    job::print_diagnostics(&job.job.diagnostics)?;
     match cli.global.output {
-        Output::Tty => print_tty(schema, batches, !no_trunc).await?,
-        Output::Json => print_json(batches, &job_id).await?,
+        Output::Tty => print_tty(batches, !args.no_trunc),
+        Output::Json => print_json(batches, &job.job),
     }
-
-    endpoint.close().await;
-
-    Ok(())
 }
 
-async fn fetch_results(
-    artifact: &commanderpb::query_run_response::QueryResultArtifact,
-    timeout: time::Duration,
-    row_limit: Option<u64>,
-) -> anyhow::Result<(
-    iroh::Endpoint,
-    Schema,
-    impl Stream<Item = anyhow::Result<RecordBatch>>,
-)> {
-    let public_key =
-        bauplan_longbow::iroh::PublicKey::try_from(artifact.server_public_key.as_slice())
-            .context("invalid longbow public key")?;
-    let preset = BauplanPreset::default();
-    let addr = bauplan_longbow::iroh::EndpointAddr::new(public_key);
-    let addr = preset.add_relay_urls(addr);
-
-    let endpoint = iroh::Endpoint::bind(preset.clone()).await?;
-    let (schema, stream) = tokio::time::timeout(
-        timeout,
-        bauplan_longbow::fetch_query_results(
-            &endpoint,
-            addr,
-            &artifact.artifact_id,
-            &artifact.auth_token,
-            row_limit,
-        ),
-    )
-    .await
-    .context("failed to fetch query results")??;
-
-    let schema: Schema = schema.as_ref().clone();
-    let stream = stream.map_err(anyhow::Error::from);
-
-    Ok((endpoint, schema, stream))
-}
-
-async fn print_tty(
-    schema: Schema,
-    mut batches: impl Stream<Item = anyhow::Result<RecordBatch>> + Unpin,
-    truncate: bool,
-) -> anyhow::Result<()> {
+fn print_tty(batches: impl RecordBatchReader, truncate: bool) -> anyhow::Result<()> {
     const TRUNCATE_TO_COLUMN_WIDTH: usize = 32;
 
     let mut stdout = std::io::stdout().lock();
@@ -211,7 +126,7 @@ async fn print_tty(
         let mut tw = TabWriter::new(&mut stdout);
 
         writeln!(tw, "COLUMN\tTYPE\tNULLABLE")?;
-        for field in schema.fields() {
+        for field in batches.schema().fields() {
             writeln!(
                 tw,
                 "{}\t{}\t{}",
@@ -231,10 +146,11 @@ async fn print_tty(
     let mut tw = TabWriter::new(&mut stdout);
     let mut buf = String::new();
 
-    while let Some(batch) = batches.try_next().await? {
+    for batch in batches {
+        let batch = batch?;
         let schema = batch.schema();
         if schema.fields().is_empty() {
-            writeln!(tw.into_inner().unwrap(), "No columns to display.")?;
+            writeln!(tw, "No columns to display.")?;
             return Ok(());
         }
 
@@ -268,10 +184,14 @@ async fn print_tty(
                 if truncate {
                     buf.clear();
 
-                    write!(buf, "{}", formatter.value(row))?;
+                    write!(buf, "{value}")?;
                     if buf.len() > TRUNCATE_TO_COLUMN_WIDTH {
                         truncation_occurred = true;
-                        write!(tw, "{}...", &buf[..TRUNCATE_TO_COLUMN_WIDTH - 3])?;
+                        write!(
+                            tw,
+                            "{}...",
+                            &buf[..buf.floor_char_boundary(TRUNCATE_TO_COLUMN_WIDTH - 3)]
+                        )?;
                     } else {
                         write!(tw, "{buf}")?;
                     }
@@ -297,24 +217,35 @@ async fn print_tty(
     Ok(())
 }
 
-async fn print_json(
-    mut batches: impl Stream<Item = anyhow::Result<RecordBatch>> + Unpin,
-    job_id: &str,
-) -> anyhow::Result<()> {
+fn print_json(batches: impl RecordBatchReader, job: &Job) -> anyhow::Result<()> {
+    let base_commit = match &job.details {
+        JobDetails::Query(query) => query.base_commit.as_ref(),
+        _ => None,
+    };
+    let schema = ArrowSchema::from(batches.schema().as_ref());
     let mut stdout = std::io::stdout().lock();
 
-    // We want to stream query results and not buffer them into memory. We also
-    // want to provide the job_id. This is the least painful way to do that.
-    let job_id_escaped = serde_json::to_string(job_id)?;
-    write!(stdout, r#"{{"job_id":{job_id_escaped},"results":"#,)?;
+    write!(stdout, r#"{{"job_id":"#)?;
+    serde_json::to_writer(&mut stdout, &job.id)?;
+    write!(stdout, r#","base_commit":"#)?;
+    serde_json::to_writer(&mut stdout, &base_commit)?;
+    write!(stdout, r#","schema":"#)?;
+    serde_json::to_writer(&mut stdout, &schema)?;
+    write!(stdout, r#","results":"#)?;
 
-    let mut writer = arrow::json::ArrayWriter::new(&mut stdout);
-    while let Some(batch) = batches.try_next().await? {
-        writer.write(&batch)?;
+    let mut writer: ArrayWriter<_> = WriterBuilder::new()
+        .with_explicit_nulls(true)
+        .build(&mut stdout);
+    // Let main handle a broken pipe on stdout, but propagate errors from the reader.
+    let write_error = |err| match err {
+        ArrowError::IoError(_, err) => anyhow::Error::from(err),
+        _ => err.into(),
+    };
+    for batch in batches {
+        writer.write(&batch?).map_err(write_error)?;
     }
 
-    // Close the object..
-    writer.finish()?;
+    writer.finish().map_err(write_error)?;
     writeln!(stdout, "}}")?;
 
     Ok(())

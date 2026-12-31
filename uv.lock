@@ -473,6 +473,7 @@ name = "bauplan"
 source = { editable = "." }
 dependencies = [
     { name = "bauplan-sdk-types" },
+    { name = "pyarrow" },
 ]
 
 [package.dev-dependencies]
@@ -506,7 +507,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "bauplan-sdk-types", editable = "bauplan-sdk-types" }]
+requires-dist = [
+    { name = "bauplan-sdk-types", editable = "bauplan-sdk-types" },
+    { name = "pyarrow", specifier = ">=15.0.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [

@@ -91,11 +91,11 @@ fn config_set(args: ConfigSetArgs, global: GlobalArgs) -> anyhow::Result<()> {
         Ok(())
     })?;
 
-    eprintln!("Set {key} for profile {:?}", profile.name);
+    eprintln!("Set {key} for profile \"{}\"", profile.name);
 
     if args.name == ConfigSetting::ApiKey {
         eprintln!(
-            "Active branch reset to \"main\" for profile {:?}",
+            "Active branch reset to \"main\" for profile \"{}\"",
             &profile.name
         );
     }
@@ -149,16 +149,10 @@ fn config_get(args: ConfigGetArgs, global: GlobalArgs) -> anyhow::Result<()> {
 fn print_profile(out: &mut impl Write, profile: &bauplan::Profile) -> anyhow::Result<()> {
     let active_branch = profile.active_branch.as_deref().unwrap_or("main");
 
-    writeln!(out, "{HEADER}Profile {:?}{HEADER:#}", profile.name)?;
+    writeln!(out, "{HEADER}Profile \"{}\"{HEADER:#}", profile.name)?;
     writeln!(out, "{GREEN}API Key{GREEN:#}\t*********")?;
     writeln!(out, "{GREEN}Active Branch{GREEN:#}\t{active_branch}",)?;
-
-    if !profile.args.is_empty() {
-        writeln!(out, "{GREEN}Args{GREEN:#}")?;
-        for (k, v) in &profile.args {
-            writeln!(out, "  {k}\t{v}")?;
-        }
-    }
+    writeln!(out, "{GREEN}Catalog{GREEN:#}\t{}", profile.catalog)?;
 
     Ok(())
 }

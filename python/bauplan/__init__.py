@@ -24,53 +24,64 @@ from bauplan_sdk_types import (
 )
 
 # Submodules.
-from bauplan import exceptions, schema, standard_expectations, state
+from bauplan import exceptions, schema, state
 
 # Re-export everything from the extension module.
 from bauplan._internal import (
     Client,
-    InfoState,
-    OrganizationInfo,
-    RunnerNodeInfo,
-    UserInfo,
+    QueryResult,
     __version__,
 )
-from bauplan.schema import JobKind, JobState, RefType
+from bauplan.schema import (
+    CreateTableKind,
+    JobFailure,
+    JobKind,
+    JobStatus,
+    MergeStrategy,
+    PartitionField,
+    PartitionTransform,
+    TaskFailure,
+    TaskKind,
+    TaskStatus,
+)
 
 __all__ = [
     "Any",
     "Binary",
     "Bool",
     "Client",
+    "CreateTableKind",
     "Date32",
     "Date64",
     "Float64",
-    "InfoState",
     "Int32",
     "Int64",
+    "JobFailure",
     "JobKind",
-    "JobState",
+    "JobStatus",
+    "MergeStrategy",
     "Model",
     "ModelCacheStrategy",
     "ModelMaterializationStrategy",
-    "OrganizationInfo",
     "Parameter",
-    "RefType",
-    "RunnerNodeInfo",
+    "PartitionField",
+    "PartitionTransform",
+    "QueryResult",
     "String",
     "TableField",
     "TableSchema",
+    "TaskFailure",
+    "TaskKind",
+    "TaskStatus",
     "TimestampMicro",
     "TimestampMicroUTC",
     "TimestampNano",
     "TimestampNanoUTC",
-    "UserInfo",
     "__version__",
     "exceptions",
     "expectation",
     "model",
     "python",
     "schema",
-    "standard_expectations",
     "state",
 ]

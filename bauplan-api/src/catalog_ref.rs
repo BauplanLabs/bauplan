@@ -10,6 +10,16 @@ use crate::error::{ErrorEnvelope, GenericError};
 use crate::model::{AtCommit, Commit, Entity};
 use crate::pagination::{ListQuery, Page};
 
+/// Filters for the diff between two refs.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct DiffFilters {
+    /// Only changes to namespaces whose name contains this text, including
+    /// changes to their tables. For renames, either namespace can match.
+    /// A leading `^` or a trailing `$` anchors it to the start or the end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
+}
+
 /// A table or a namespace that differs between the two refs, and how.
 #[derive(Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct DiffEntry {
@@ -102,7 +112,7 @@ pub trait RefApi {
     async fn diff_refs(
         &self,
         path: Path<(String, String, String)>,
-        query: Query<ListQuery>,
+        query: Query<ListQuery<DiffFilters>>,
         req: Request,
     ) -> Result<BetweenCommits<Page<DiffEntry>>, DiffRefsError>;
 }
