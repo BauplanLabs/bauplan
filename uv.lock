@@ -19,6 +19,7 @@ resolution-markers = [
 [manifest]
 members = [
     "bauplan",
+    "bauplan-expectations",
     "bauplan-sdk-types",
 ]
 
@@ -478,6 +479,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "apache-airflow" },
+    { name = "bauplan-expectations" },
     { name = "boto3" },
     { name = "dagster" },
     { name = "dbos" },
@@ -511,6 +513,7 @@ requires-dist = [{ name = "bauplan-sdk-types", editable = "bauplan-sdk-types" }]
 [package.metadata.requires-dev]
 dev = [
     { name = "apache-airflow", specifier = "~=3.3.1" },
+    { name = "bauplan-expectations", editable = "bauplan-expectations" },
     { name = "boto3", specifier = "~=1.44.17" },
     { name = "dagster", specifier = "~=1.13.20" },
     { name = "dbos", specifier = "~=2.31.0" },
@@ -537,6 +540,17 @@ dev = [
     { name = "temporalio", specifier = "~=1.32.0" },
     { name = "ty", specifier = "~=0.0.77" },
 ]
+
+[[package]]
+name = "bauplan-expectations"
+version = "0.1.0"
+source = { editable = "bauplan-expectations" }
+dependencies = [
+    { name = "pyarrow" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pyarrow", specifier = ">=15.0.0" }]
 
 [[package]]
 name = "bauplan-sdk-types"

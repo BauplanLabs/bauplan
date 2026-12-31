@@ -1,9 +1,10 @@
 [tool.uv.workspace]
-members = ["bauplan-sdk-types"]
+members = ["bauplan-sdk-types", "bauplan-expectations"]
 
 [tool.uv.sources]
 gitlint-core = { git = "https://github.com/colinmarc/gitlint", branch = "conventional-options", subdirectory = "gitlint-core" }
 bauplan-sdk-types = { workspace = true }
+bauplan-expectations = { workspace = true }
 
 [build-system]
 requires = ["maturin>=1.11,<2.0"]
@@ -55,6 +56,7 @@ Changelog = "https://github.com/BauplanLabs/bauplan/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
+    "bauplan-expectations",
     "griffe~=2.2.0",
     "pyarrow~=25.0.1",
     "pyarrow-stubs~=20.0.0.20260819",
