@@ -80,14 +80,14 @@ pub struct Commit {
     pub properties: BTreeMap<String, String>,
 }
 
-/// An object together with the commit that produced the observed state.
+/// An object together with the head of the target branch after a write.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "{T}WithCommit")]
 pub struct WithCommit<T> {
     /// The object.
     #[serde(flatten)]
     pub inner: T,
-    /// The commit at which the object was observed or written.
+    /// The new commit, or the existing head if nothing changed.
     pub commit: Commit,
 }
 
