@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v4.0.1
+      - uses: jdx/mise-action@v5.8.0
         with:
           cache: false
       - name: Check for unreleased version
@@ -125,7 +125,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v4.0.1
+      - uses: jdx/mise-action@v5.8.0
       - uses: $/.github/actions/setup-caches
       - name: Compute version bump
         id: bump
